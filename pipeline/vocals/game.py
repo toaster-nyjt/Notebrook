@@ -1,4 +1,4 @@
-"""The spare vocal part, an option (user, 2026-12-20): never run by itself, because it takes a while. After the vocals:
+"""The spare vocal part, an option: never run by itself, because it takes a while. After the vocals:
 
     python -m pipeline.vocals.game results/<folder> [...] [--stems aux] [--out NAME]          # or run.py ... --spare
 

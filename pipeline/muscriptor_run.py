@@ -313,7 +313,7 @@ class Transcriber:
 
 
 def track_names() -> dict:
-    """{(program, False): label}: a tool's own labels are kept as track names (user, 2026-12-16)."""
+    """{(program, False): label}: a tool's own labels are kept as track names."""
     from muscriptor.tokenizer.mt3 import MT3_FULL_PLUS_GROUP_NAMES, MT3Tokenizer
     gm = MT3Tokenizer(instrument_vocabulary="MT3_FULL_PLUS", max_shift_steps=1001).group_program_map
     return {(gm[g][0], False): n.replace("_", " ") for n, g in MT3_FULL_PLUS_GROUP_NAMES.items() if n != "drums" and gm.get(g)}

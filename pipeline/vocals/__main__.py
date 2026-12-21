@@ -5,8 +5,8 @@
   split       lead / backing, and the flags (split.py);
   detect      rap in the lead (rap.py, learn.py), singing in the backing (backing.py);
   transcribe  MuScriptor on both parts (transcribe.py);
-  clean       the user's rules (clean.py) -> midi/vocals/vocals_lead.mid, vocals_backing.mid.
---start begins at a later step, from the files of an earlier run; with --out from the real run's, where NAME has none of its own yet. --end stops after a step. No key detection and no autotune (user).
+  clean       the clean-up rules (clean.py) -> midi/vocals/vocals_lead.mid, vocals_backing.mid.
+--start begins at a later step, from the files of an earlier run; with --out from the real run's, where NAME has none of its own yet. --end stops after a step. No key detection and no autotune.
 The spare part is a separate option: python -m pipeline.vocals.game results/<folder>
 """
 import argparse

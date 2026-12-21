@@ -28,7 +28,7 @@ also after an update); `--port N` uses another port than 8770, `--no-browser` op
 ## Using it
 
 **The library** lists every song in `results/`, finished or being made. Add a song by dropping a sound file or a video on it (or "Add a song"), or by pasting a video link (YouTube and the other sites yt-dlp knows; an MP4 up to 1080p is fetched, named after the video): it is copied to `songs/` (with a number, "Bistro 2.mp3", if that name was used before), you choose
-Theta (the standard separation) or Omega (an alternative for songs whose instruments bleed into each other; see "Stem default or stem aux?" below), and `run.py` makes it. One song at a time: while one is being made, no other can be added (the library says which one to wait for). While it runs, the song's closed book shows the progress and each part as it is ready;
+Theta (the standard separation) or Omega (an alternative for songs whose instruments bleed into each other; see "Stem default (Theta) or stem aux (Omega)?" below), and `run.py` makes it. One song at a time: while one is being made, no other can be added (the library says which one to wait for). While it runs, the song's closed book shows the progress and each part as it is ready;
 a run that failed or was stopped can be tried again from where it stopped. A video is moved into the song's folder (`video.<ext>`) once the song is made; a song made from the command line has none unless one is put there.
 A song's title, artist and cover art come from its file's tags (or, for a link, from the site), shown tidied ("Artist - Title (Official Video)" becomes Title by Artist); the cover art shows where a video would. Fetching from a link first asks to confirm you own the song.
 Clicking a book zooms into it and unfolds it onto the sheet; the bin on a book (shown on hover) deletes the song, after asking: its folder and the app's copy of its file. A finished song's menu (its key and tempo, at the top) can make the other model ("Make Omega too") and switch between the two; the Vocals details offer the spare
@@ -113,9 +113,9 @@ Not made unless you ask: `run.py results/<folder> --steps spare` (about 20-85 s 
 - `midi/vocals/vocals_backing_aux_game_medium.mid` is **a last resort, only for when a lot of the backing vocals are missing** from `vocals_backing.mid`. (An empty backing can be right: ad-libs get no notes.) It writes **a single line only**, so no harmonies, and it isn't filtered: ad-libs get notes too.
 - On "likely bad split" songs it is `midi/vocals/vocals_lead_aux_game_medium.mid` instead, for when the lead is wrong.
 
-### Stem default or stem aux?
+### Stem default (Theta) or stem aux (Omega)?
 
-Use the stem default. Stem aux is for a song where the default's stems bleed into each other and sound unclear: it separates single instruments more cleanly, but more often puts a whole
+The app calls them Theta and Omega. Use the stem default. Stem aux is for a song where the default's stems bleed into each other and sound unclear: it separates single instruments more cleanly, but more often puts a whole
 instrument in the wrong stem. With `--stems aux` all instruments are transcribed from it, the drums excepted: their MIDI always comes from the same separate drum stem and kit.
 
 ### Installing without the start script

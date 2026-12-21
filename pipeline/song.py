@@ -86,7 +86,7 @@ class Song:
         return {p: f for p in KIT for f in self.audio.glob(f"*_drumsep_{p}.wav")}
 
     def stem(self, stem: str) -> Path:
-        """The audio a stem is transcribed from. Drums: always the stereo run's, which DrumSep's kit was made from (user, 2026-10-28)."""
+        """The audio a stem is transcribed from. Drums: always the stereo run's, which DrumSep's kit was made from."""
         return self.stereo_run("drums") if stem == "drums" else self.stem_dir / f"{stem}.wav"
 
     def args(self) -> list[str]:

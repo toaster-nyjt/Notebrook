@@ -1,4 +1,4 @@
-"""Rap or singing, learned from the song itself (user, 2026-12-19): one fixed cut can't fit every song. Used by rap.py.
+"""Rap or singing, learned from the song itself: one fixed cut can't fit every song. Used by rap.py.
 
 Certain moments, where the lead has voice and both inputs agree (chances averaged over 1 s):
   rap      full mix: score above -1.0 (rap odds 37% of singing's), and on the lead alone rap or speech beats singing;

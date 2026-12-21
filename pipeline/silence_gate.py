@@ -1,4 +1,4 @@
-"""Silent-region gate (rule v2; user, 2026-12-17): no notes where the instrument's own stem is silent. Every pitched instrument uses it.
+"""Silent-region gate: no notes where the instrument's own stem is silent. Every pitched instrument uses it.
 
   1. The stem's level in 50 ms steps. Silent = more than 45 dB below its loud level (95th percentile of the steps), so a quiet stem gets its own threshold.
   2. A blip of at most 0.25 s between two silent stretches is bridged if it stays more than 10 dB below the loud level. A louder one is real playing

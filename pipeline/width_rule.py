@@ -15,7 +15,7 @@ from pipeline.spectral import HOP, N_FFT, SR, fit_frames, hann_sum, istft, stft_
 
 TARGETS = ("guitar", "piano", "bass")        # in this order; not `other`, where the stereo run files its switches
 TRIGGER_DB, ACTIVE_DB, CUT = 3.0, -30.0, 0.5
-GAP_S = 4.0                                  # 1 s until 2026-10-28; 4 s by blind A/B
+GAP_S = 4.0                                  # chosen in blind listening tests
 BLOCK = SR // HOP                            # 1 s
 STEP = BLOCK // 2
 POOL = 2                                     # neighbouring bins pooled either side
@@ -110,7 +110,7 @@ def _take(Xs, Xp, M, k, w):
 def apply(s_mid, p_mid, dev):
     """The stereo run's and P's middles {stem: mono} -> (middles with the width rule and the stereo run's vocal, unassigned middle, seconds taken).
 
-    The vocal middle is the stereo run's for the whole song (user, 2026-10-28: P's vocal bleeds, the stereo run's basically never), with the same
+    The vocal middle is the stereo run's for the whole song (P's vocal bleeds, the stereo run's basically never), with the same
     bookkeeping. It comes second: done first, its bookkeeping hides part of a lost guitar from the 3 dB trigger."""
     n = min(len(s_mid["vocals"]), len(p_mid["vocals"]))
     stack = lambda mids: stft_stack([mids[k][:n] for k in SIX], dev)

@@ -71,7 +71,7 @@ function ask(id, title) {
     const d = await r.json().catch(() => ({}));
     if (r.status === 409) say('It is being made right now; delete it once it is finished.');
     else if (!r.ok) say('It could not be deleted.');
-    else if ((d.left || []).length) say('Some of its files are open in another program (Ableton?), so they stayed. Close that program and delete it again.');
+    else if ((d.left || []).length) say('Some of its files are open in another program (a DAW?), so they stayed. Close that program and delete it again.');
     refresh();
   };
   $('ask').showModal();
@@ -87,7 +87,7 @@ async function refresh() {
   } catch (e) { timer = setTimeout(refresh, 3000); }
 }
 
-// adding from a link: first the person confirms they own the song (user, 2026-12-20: no transcriptions of songs owned by others), then yt-dlp fetches it
+// adding from a link: first the person confirms they own the song (no transcriptions of songs owned by others), then yt-dlp fetches it
 function ownVideo(url) {
   $('ownNo').onclick = () => $('own').close();
   $('ownYes').onclick = () => { $('own').close(); fetchLink(url); };

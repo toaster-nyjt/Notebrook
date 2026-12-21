@@ -30,7 +30,7 @@ STATIC = ROOT / "app" / "static"
 APP, SETUP = 8770, 8769       # main() changes them with --port
 BROWSER = True
 GB = 1 << 30
-# What each part takes on the disk (measured on the first machine), for the disk check; a song takes about 3 GB more.
+# What each part takes on the disk (measured on a full install), for the disk check; a song takes about 3 GB more.
 NEED = {"tools": 0.4, "code": 0.2, "envs": 5.5, "models": 6.1, "muscriptor": 1.2}
 SONG = 3
 DOWNLOAD_ENVS = 4.8 * GB      # what the environments download (PyTorch most of it): their bar follows the computer's received bytes against this

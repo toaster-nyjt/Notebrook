@@ -1,4 +1,4 @@
-"""Vocal step 2b: where the backing sings (user, 2026-12-18) -> backing_regions.json. The detector on the backing's own input, averaged over 4 s:
+"""Vocal step 2b: where the backing sings -> backing_regions.json. The detector on the backing's own input, averaged over 4 s:
 
   keep_s    sections where singing is above 1% (gaps up to 3 s joined) and reaches 14% somewhere; notes elsewhere are deleted. Ad-libs alone reach 10% at most. Speech isn't
             compared: ad-libs sound as loud with singing under them as without;

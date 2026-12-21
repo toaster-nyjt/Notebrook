@@ -1,4 +1,4 @@
-"""Vocal step 4: the user's clean-up rules, in this order -> midi/vocals/. Gaps are in sixteenths at the song's tempo.
+"""Vocal step 4: the clean-up rules, in this order -> midi/vocals/. Gaps are in sixteenths at the song's tempo.
 
   0   glitch chord    12 notes or more starting within 30 ms: all deleted;
   0b  held chord      3 notes or more starting within 30 ms that each last 10 s or more: deleted (MuScriptor got stuck on them);

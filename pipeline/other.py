@@ -1,10 +1,10 @@
-"""The `other` stem (synths, strings, winds, brass): dettato -> one named MIDI track per instrument (user, 2026-12-19).
+"""The `other` stem (synths, strings, winds, brass): dettato -> one named MIDI track per instrument.
 
     python -m pipeline.other results/<folder> [...] [--stems aux] [--out NAME] [--redo]          # -> midi/other_dettato.mid
 
   1. stem flag; 2. retune (both as for the other instruments);
   3. dettato with all its labels, in its own environment (other_dettato.py in .venv-dettato). Its raw notes are kept and reused unless --redo;
-  4. the user's label rules: a "voice" track is really a synth voice: renamed, joining "synth voice" if there is one. With a flute and a saxophone in the song, the flute's
+  4. label rules: a "voice" track is really a synth voice: renamed, joining "synth voice" if there is one. With a flute and a saxophone in the song, the flute's
      notes join the highest saxophone there; without a saxophone the flute stays;
   5. per instrument: silence gate, nothing after the audio's end, duplicates merged, and where a pitch is struck while it still sounds, the first note ends there;
   6. written at the song's tempo; timing check.
@@ -28,7 +28,7 @@ RAW = "other_dettato_raw.json"
 
 
 def label_rules(by: dict) -> tuple[dict, list]:
-    """{label: notes} -> (the same after the user's rules, what was done)."""
+    """{label: notes} -> (the same after the label rules, what was done)."""
     by, done = {k: list(v) for k, v in by.items()}, []
     if "voice" in by:
         done.append("voice -> synth voice" + (" (merged)" if "synth voice" in by else ""))

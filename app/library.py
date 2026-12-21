@@ -1,5 +1,5 @@
 """The songs Notebrook knows, and making a new one: one run of run.py at a time, because a song fills the GPU. While a song is being made (by the app or
-from the command line), no other can be started: the screen says which one to wait for. There is no queue (user, 2026-12-20).
+from the command line), no other can be started: the screen says which one to wait for. There is no queue.
 
 A song is a results folder. The app keeps a little about it in <folder>/notebrook.json: the model chosen (theta = stem default, omega = stem aux), the file it was made from, and its video,
 which is moved into the folder (video.<ext>) once the run is done. A folder whose run was started again from the file is marked "replaced" and no longer listed.
@@ -21,7 +21,7 @@ from pipeline.song import RESULTS, ROOT, song_name
 SONGS = ROOT / "songs"
 VIDEO = (".mp4", ".m4v", ".webm", ".mov", ".mkv", ".avi")
 AUDIO = (".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wma", ".aif", ".aiff")
-# rough seconds of each step, from real runs (rainy, skeg; the vocals counted after the split), for the share of the waiting shown
+# rough seconds of each step, from real runs of two songs (the vocals counted after the split), for the share of the waiting shown
 WEIGHT = {"separate": 120, "aux": 60, "tempo": 26, "drums": 22, "flags": 3, "vocals": 75, "spare": 50, "other": 45, "score": 27}
 SAY = {"separate": "Taking the song apart", "aux": "Taking the song apart", "tempo": "Finding the beat", "drums": "Writing the drums", "flags": "Writing the drums",
        "vocals": "Writing the vocals", "spare": "Writing the vocals", "other": "Writing everything else", "score": "Drawing the sheets"}
@@ -144,7 +144,7 @@ def extras(folder: Path, active: str | None = None) -> dict:
     elif spare_file(folder, use, bad).exists():
         spare = "made"
     elif log and "backing" not in log.get("parts", {}) and not bad:
-        spare = "impossible"                                     # no backing heard: nothing for the spare to hear (user, 2026-12-20)
+        spare = "impossible"                                     # no backing heard: nothing for the spare to hear
     else:
         spare = "failed" if failed == "spare" else "none"
     return {"models": {x: model(x) for x in ("theta", "omega")}, "spare": spare, "spare_part": "lead" if bad else "backing",

@@ -4,7 +4,7 @@
     python install.py --check    # fetch nothing, only report
 
 By hand: MuScriptor's weights need its licence accepted (CC BY-NC 4.0): download model.safetensors and config.json from the page in config.yaml to
-models/muscriptor/medium/. Downloads go through curl, because the environment's Python couldn't reach some hosts on the first machine.
+models/muscriptor/medium/. Downloads go through curl, because the environment's Python couldn't reach some hosts on the computer it was made on.
 The start script ("Start Notebrook.bat") runs the same steps from the setup page (app/launch.py).
 """
 import argparse

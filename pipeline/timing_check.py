@@ -1,4 +1,4 @@
-"""Does a transcription sit on the audio? Looks for a constant delay between the notes and their stem (the user's rule: for every transcription).
+"""Does a transcription sit on the audio? Looks for a constant delay between the notes and their stem (checked for every transcription).
 
 The notes' starts are slid over the stem's onset strength, -2 to +2 s in 5 ms steps; the best fit is the lag (> 0 = notes late). Also for each half: a wrong time
 scale would show as a drift. Normal: 10-45 ms early. Rhythmic music also fits a beat away, so the next best are kept too. It needs sharp attacks: on slow

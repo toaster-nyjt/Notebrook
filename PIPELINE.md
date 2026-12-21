@@ -264,7 +264,7 @@ The stems and the MIDI to use: see [README.md](README.md). Everything else a ste
 
 | File in `midi/` | From | What |
 |---|---|---|
-| `tempo.json`, `tempo_correction.json` | tempo | detected tempo and its flag; the user's |
+| `tempo.json`, `tempo_correction.json` | tempo | detected tempo and its flag; one given with `--bpm` |
 | `stem_flags.json` | flags | all six stems |
 | `drums_log.json` | drums | file, flag, tempo, hits per drum |
 | `bass_log.json`, `piano_log.json`, `guitar_log.json` | each step | flag, tuning and `daw_detune_cents`, tempo, what each rule removed, timing, chunks |

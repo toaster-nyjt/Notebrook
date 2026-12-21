@@ -31,14 +31,14 @@ INSTRUMENTS = {
     "bass": {"labels": ["electric_bass", "acoustic_bass"], "clean": "bass_muscriptor_stem_clean", "raw": "bass_muscriptor_stem_retuned.mid",
              "patch": 0.5, "octaves": True, "strum": False},
     "piano": {"labels": ["acoustic_piano", "electric_piano", "organ"], "clean": "piano_muscriptor_clean", "raw": "piano_muscriptor_raw.mid",
-              "patch": None, "octaves": False, "strum": False},       # no patch: silent or ambiguous piano can have a low end chance (user, 2026-12-16)
+              "patch": None, "octaves": False, "strum": False},       # no patch: silent or ambiguous piano can have a low end chance
     "guitar": {"labels": ["acoustic_guitar", "clean_electric_guitar", "distorted_electric_guitar"], "clean": "guitar_muscriptor_clean",
                "raw": "guitar_muscriptor_raw.mid", "patch": None, "octaves": False, "strum": True},
 }
 
 
 def bass_one_track(ns) -> list:
-    """Bass is one track: electric bass if MuScriptor used that label at all, acoustic only if it was the only one (user, 2026-12-16)."""
+    """Bass is one track: electric bass if MuScriptor used that label at all, acoustic only if it was the only one."""
     program = ELECTRIC_BASS if not ns or any(n[4] != ACOUSTIC_BASS for n in ns) else ACOUSTIC_BASS
     return [n[:4] + (program, False) for n in ns]
 

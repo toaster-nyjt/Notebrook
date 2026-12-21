@@ -1,4 +1,4 @@
-"""The song's tuning, and how every pitched transcriber gets the stem retuned to the nearest semitone (always; user, 2026-12-16).
+"""The song's tuning, and how every pitched transcriber gets the stem retuned to the nearest semitone (always).
 
 A song tuned between two semitones leaves every note halfway between two MIDI pitches, and the models then round up and down at random. The samples are not
 touched: they are declared to have another sample rate, i.e. played a little slower or faster, which moves the pitch onto the semitone. Note times are

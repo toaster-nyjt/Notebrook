@@ -1,4 +1,4 @@
-"""Strum rule, guitar only (user, 2026-12-17): notes in bars that hold only near-silent, noisy strumming are removed.
+"""Strum rule, guitar only: notes in bars that hold only near-silent, noisy strumming are removed.
 
 A bar (4 beats at the song's tempo, from 0 s) counts when the stem there is at least 19 dB below its loud level (95th percentile of its 50 ms steps) AND pitched energy is
 more than 9 dB below percussive energy (harmonic-percussive separation). Neither alone works: real choppy strumming is as noisy but loud, quiet real guitar is as

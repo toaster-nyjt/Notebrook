@@ -3,7 +3,7 @@
     python -m pipeline.drums results/<folder> [...] [--out-name drums_boost_c2.mid]       # -> midi/drums_boost_c.mid
 
   1. Hits: one ADTOF pass per kit stem, on the whole drum stem with that stem made louder (PASSES), keeping only that drum's hits. Crash and ride both give cymbals.
-     Nothing is ever dropped because another drum hits at the same time (user).
+     Nothing is ever dropped because another drum hits at the same time.
        snare   hits more than 50 ms from every hit of a plain pass must rise by more than 6 dB in the snare stem: drops bumps in a loud snare's reverb tail;
        ride    hits only the ride pass finds are always ride, and stay only if the ride stem is more than 2 dB louder than the crash stem there.
   2. Which one: hi-hat closed / open / pedal (split_hats), up to three toms by pitch (split_toms), ride or crash by the louder stem (split_ride).
@@ -56,7 +56,7 @@ DRUM_OF = {35: "kick", 36: "kick", 38: "snare", 43: "toms", 47: "toms", 50: "tom
 NAMES = {36: "kick", 38: "snare", 43: "tom low", 47: "tom mid", 50: "tom high", 42: "hi-hat closed", 44: "hi-hat pedal", 46: "hi-hat open", 49: "crash", 51: "ride"}
 RIDE = 51
 
-# The passes. Chosen by the user's ears on the songs; ADTOF's scores depend on the input level, hence the three ways to set it:
+# The passes. Chosen by ear on test songs; ADTOF's scores depend on the input level, hence the three ways to set it:
 #   orig   stem + gain_db, then everything scaled back to the drum stem's own level (typical hit, typical_hit_db)
 #   loud   the whole kit raised to LOUD_DB first, the stem + gain_db on top, nothing turned down
 #   fixed  the same levels on every song: kit at kit_db, the stem added at kit_db + stem_db
@@ -380,7 +380,7 @@ def main():
         (song.midi / "drums_log.json").write_text(json.dumps({"file": out.name, "stem_flag": flag, "bpm": bpm, "notes": len(events), "per_drum": counts}, indent=1))
         print(f"{song.name}: drums {flag['status']}; {len(events)} hits at {bpm:.2f} BPM: " + (", ".join(f"{k} {n}" for k, n in counts.items()) or "none"), flush=True)
         if (song.midi / "tempo_correction.json").exists():
-            copy = tempo.write_drums(song)                     # the user's tempo stays: the copy at it is made again
+            copy = tempo.write_drums(song)                     # a tempo given with --bpm stays: the copy at it is made again
             print(f"  corrected tempo kept: {copy.name if copy else out.name}")
 
 

@@ -1,4 +1,4 @@
-"""Stem aux, the alternative to the stem default (user, 2026-12-17): the stereo run's stems with the bass taken back from where it was misfiled.
+"""Stem aux, the alternative to the stem default: the stereo run's stems with the bass taken back from where it was misfiled.
 
     python -m pipeline.stem_aux results/<folder> [...]          # -> stems/tests/stem_aux/, six stems + unassigned.wav
 

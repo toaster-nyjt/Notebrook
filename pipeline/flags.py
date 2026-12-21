@@ -1,4 +1,4 @@
-"""Stem flags: is there an instrument in the stem, or only bleed? (user, 2026-12-15; all 6 stems since 2026-12-19)
+"""Stem flags: is there an instrument in the stem, or only bleed?
 
     python -m pipeline.flags results/<folder> [...] [--stems aux]          # -> midi/stem_flags.json
 
