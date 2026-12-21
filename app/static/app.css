@@ -206,14 +206,15 @@ input.ghost::-webkit-slider-thumb{width:3px;height:48px;margin:0;border-radius:2
 /* the closed notebook while a song is made (design: the "Opening" board) */
 .cover{grid-area:1/2/4/3;position:relative;width:50%;z-index:6;perspective:2600px;perspective-origin:100% 50%;transition:opacity var(--land,.55s)}
 .leaf{position:relative;width:100%;height:100%;transform-style:preserve-3d;transform-origin:100% 50%;transition:transform var(--swing,1.8s) cubic-bezier(.45,.05,.25,1)}
-.face{position:absolute;inset:0;backface-visibility:hidden;border-radius:18px 6px 6px 18px;background:#1d7280;box-shadow:inset 0 0 0 3px rgba(255,255,255,.08),-8px 14px 30px rgba(4,22,27,.45);overflow:hidden;display:grid;place-items:center;padding:40px 72px 60px 76px}
+.face{position:absolute;inset:0;backface-visibility:hidden;border-radius:18px 6px 6px 18px;background:#1d7280;box-shadow:inset 0 0 0 3px rgba(255,255,255,.08),-8px 14px 30px rgba(4,22,27,.45);overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;padding:36px 72px 36px 76px}
 .spine{position:absolute;right:0;top:0;bottom:0;width:44px;background:#155964;box-shadow:inset 5px 0 6px rgba(4,22,27,.22)}
 .ribbon{position:absolute;left:44px;top:0;bottom:0;width:16px;background:var(--accent);box-shadow:3px 0 5px rgba(4,22,27,.3)}
-.label{position:relative;width:100%;max-width:440px;padding:28px 28px 26px;border-radius:6px;background:#fff;color:var(--ink);box-shadow:0 3px 8px rgba(4,22,27,.25)}
+/* the label scrolls when it doesn't fit the cover (a long title, a low window); long titles are set smaller first */
+.label{position:relative;width:100%;max-width:440px;max-height:100%;overflow:hidden auto;scrollbar-width:thin;color-scheme:light;padding:28px 28px 26px;border-radius:6px;background:#fff;color:var(--ink);box-shadow:0 3px 8px rgba(4,22,27,.25)}
 .btitle{font-size:40px;line-height:1.05;font-weight:700;letter-spacing:-.03em;padding-bottom:26px;overflow-wrap:anywhere}
+.btitle.long{font-size:28px;line-height:1.1;padding-bottom:18px}.btitle.longer{font-size:21px;line-height:1.2;letter-spacing:-.01em;padding-bottom:16px}
 .btitle:has(+ .bartist:not([hidden])){padding-bottom:0}
 .bartist{padding:6px 0 26px;font-size:20px;color:#52686c}
-.bmark{position:absolute;right:64px;bottom:22px;font-size:22px;font-weight:700;letter-spacing:-.02em;color:#cfe6e6}
 .inside{position:absolute;inset:0;backface-visibility:hidden;transform:rotateY(180deg);border-radius:0 16px 16px 0;background:#fff;box-shadow:inset 0 12px 0 #1d7280,inset 0 -14px 0 #1d7280}
 .bq{font-size:20px;font-weight:700}.bqs{padding:2px 0 12px;font-size:15px;color:#3c5155}
 .choices{display:flex;flex-direction:column;gap:8px}
@@ -223,6 +224,7 @@ input.ghost::-webkit-slider-thumb{width:3px;height:48px;margin:0;border-radius:2
 .choice[aria-checked=true] .radio{box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 4px #fff}
 .choice b{display:block}.choice b span{font-weight:500;color:#3c5155}.choice small{display:block;font-size:14px;color:#3c5155}
 .start{margin-top:14px;width:100%;min-height:48px;border:0;border-radius:10px;background:#e8502b;color:#fff;font-size:17px;font-weight:700}
+.choices+.start{position:sticky;bottom:0;box-shadow:0 0 0 12px #fff,0 16px 0 12px #fff}   /* always in view while the choices scroll under it */
 .start:disabled{opacity:.6;cursor:default}
 .bstep{font-size:20px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .bstep .pct{flex:none;font-variant-numeric:tabular-nums;color:#52686c}
@@ -247,6 +249,13 @@ body.shelf .note{transform:none!important;transition:none!important}
 body.book .face{opacity:.999}   /* not quite opaque: the browser then paints the sheet under the closed book in advance, instead of while it opens */
 body.shelf.opening .top,body.shelf.opening .mix,body.shelf.opening .art,body.shelf.opening .brook,body.shelf.opening .footer{opacity:1;transition:opacity .6s}
 
+/* a smaller cover: less frame, more label */
+@media(max-width:1359px),(max-height:819px){
+  .face{padding:20px 44px 20px 48px}.spine{width:28px}.ribbon{left:24px;width:12px}
+  .label{padding:20px 20px 18px}.btitle{font-size:32px;padding-bottom:18px}.btitle.long{font-size:23px;padding-bottom:14px}.btitle.longer{font-size:18px;padding-bottom:12px}
+  .bartist{padding-bottom:16px;font-size:18px}.bq{font-size:18px}.bqs{padding-bottom:10px}
+}
+
 /* narrow windows: one column */
 @media(max-width:899px){
   .app{height:auto;overflow:visible}
@@ -257,7 +266,7 @@ body.shelf.opening .top,body.shelf.opening .mix,body.shelf.opening .art,body.she
   .notes{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:6px 12px}
   .note,.note.on{margin-right:12px;padding-right:10px}.note.on .glue{width:0}.drop,.note.on .drop{padding-right:10px}
   .board{display:none}
-  .cover{position:fixed;inset:5vh 5vw;width:auto;z-index:40}.face{padding:28px 24px 72px}.ribbon,.spine{display:none}
+  .cover{position:fixed;inset:5vh 5vw;width:auto;z-index:40}.face{padding:24px}.ribbon,.spine{display:none}
   body.book .board,body.book .page{clip-path:none}body.book .note{transform:none}
   .page{margin:10px 0 0;border-radius:0;box-shadow:none;min-height:70vh}
   .phead,.pwarn,.sheet{padding-left:20px;padding-right:20px}

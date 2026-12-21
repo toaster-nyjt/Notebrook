@@ -13,7 +13,7 @@ const fromShelf = document.body.classList.contains('shelf');       // set before
 sessionStorage.removeItem('nb.open');
 
 function closed(on) { document.body.classList.toggle('book', on); $('cover').hidden = !on; }
-function title(t, by) { $('bTitle').textContent = t; $('bArtist').textContent = by || ''; $('bArtist').hidden = !by; document.title = t + ' · Notebrook'; }
+function title(t, by) { $('bTitle').textContent = t; $('bTitle').className = titleClass(t); $('bArtist').textContent = by || ''; $('bArtist').hidden = !by; document.title = t + ' · Notebrook'; }
 function notes(ready) {
   $('notes').innerHTML = NOTES.map(([k, n, c]) => `<div class="note${ready.includes(k) ? ' ready' : ''}" style="--c:${c}"><div class="nrow"><span class="nname"><b>${n}</b></span></div></div>`).join('');
 }

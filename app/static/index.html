@@ -41,7 +41,6 @@
       <div class="face">
         <div class="spine" aria-hidden="true"></div><div class="ribbon" aria-hidden="true"></div>
         <div class="label"><div class="btitle" id="bTitle"></div><div class="bartist" id="bArtist" hidden></div><div id="bBody"></div></div>
-        <div class="bmark">Notebrook</div>
       </div>
       <div class="inside" aria-hidden="true"></div>
     </div>
@@ -73,13 +72,15 @@
 </div>
 <script>
 // Coming from a book in the library: before the first paint, the closed book sits exactly where that book was, alone on the desk (book.js then zooms it to its place).
+window.titleClass = t => 'btitle' + (t.length > 60 ? ' longer' : t.length > 28 ? ' long' : '');      // long titles smaller (book.js uses it too)
 (() => {
   const id = decodeURIComponent(location.pathname.split('/')[2] || ''), rect = JSON.parse(sessionStorage.getItem('nb.rect') || 'null');
   if (!id || sessionStorage.getItem('nb.open') !== id) return;
   document.body.classList.add('book', 'shelf');
   const c = document.getElementById('cover');
   c.hidden = false;
-  document.getElementById('bTitle').textContent = sessionStorage.getItem('nb.title') || '';
+  const t = sessionStorage.getItem('nb.title') || '', bt = document.getElementById('bTitle');
+  bt.textContent = t; bt.className = window.titleClass(t);
   const by = sessionStorage.getItem('nb.artist') || '', ba = document.getElementById('bArtist');
   ba.textContent = by; ba.hidden = !by;
   if (!rect || innerWidth < 900 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
