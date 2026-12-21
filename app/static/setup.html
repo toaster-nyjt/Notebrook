@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Setting up · Notebrook</title>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/setup.css">
+</head>
+<body class="setup">
+<header class="top"><span class="mark">Notebrook</span></header>
+<main class="sheetpage">
+  <h1 id="head">Setting up Notebrook</h1>
+  <p class="lead" id="lead">This happens once. Notebrook fetches the programs and models it needs: up to 11 GB, under an hour on a fast connection.
+    You can use the computer meanwhile; keep the black window open.</p>
+
+  <ul class="checks" id="checks"></ul>
+  <ol class="steps" id="steps"></ol>
+
+  <div class="problems" id="problems" role="alert" hidden></div>
+  <p class="actions" id="goRow"><button class="primary" id="go">Set up</button></p>
+
+  <div class="ready" id="ready" hidden>
+    <p><b>Notebrook is ready.</b> From now on, “Start Notebrook” opens it straight away.</p>
+    <button class="primary" id="start">Start Notebrook</button>
+  </div>
+
+  <section class="hand" id="hand" aria-labelledby="handTitle">
+    <h2 id="handTitle">One step by hand: MuScriptor</h2>
+    <p>MuScriptor writes the notes for bass, piano, guitar and vocals. Its makers ask everyone to get it from them and accept its licence: free for non-commercial use, and only for music you have the rights to.
+      This can be done while the rest downloads.</p>
+    <ol class="how">
+      <li>On <a class="linkbtn" id="page" target="_blank" rel="noopener">MuScriptor’s page</a> sign in to Hugging Face (free) and accept the licence.</li>
+      <li>Under <b>Files and versions</b>, download <b>model.safetensors</b> (1.2 GB) and <b>config.json</b>.</li>
+      <li>Drop both here, or leave them in <span id="dl">Downloads</span>: Notebrook finds them there.</li>
+    </ol>
+    <div class="dropzone" id="zone" tabindex="0" role="button" aria-describedby="zoneText">
+      <ul class="files" id="files"></ul>
+      <span id="zoneText">Drop the files here, or <u>choose them</u></span>
+    </div>
+    <input type="file" id="pick" multiple hidden>
+  </section>
+
+</main>
+<script src="/static/setup.js"></script>
+</body>
+</html>

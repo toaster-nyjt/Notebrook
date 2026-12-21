@@ -1,0 +1,36 @@
+# What the pipeline imports, in .venv. Exact versions of these and of everything they bring: requirements.lock.txt.
+# torch 2.11.0+cu128 and torchaudio come first, from the CUDA index; ADTOF and the model code come from third_party/ (install.py does all of it).
+numpy
+scipy
+soundfile
+soxr
+librosa
+mido
+pretty_midi
+pyyaml
+psutil
+# separation models (third_party/msst)
+ml_collections
+omegaconf
+beartype
+rotary_embedding_torch
+einops
+packaging
+tqdm
+matplotlib
+# sheet music: SheetSage2-Refined and Tsumugi-Chords, which run from third_party/
+numba
+safetensors
+mir_eval
+websockets
+# drums: the velocity model is a pickle saved with exactly this version
+scikit-learn==1.9.0
+# bass, piano, guitar, vocals; brings beat-this, used for the tempo
+muscriptor==0.4.0
+beat-this==1.1.0
+# vocals: GAME, and the pitch tracker of the learned rap method
+onnxruntime==1.32.0
+praat-parselmouth==0.4.7
+# the app (Notebrook); yt-dlp, which takes a song from a video link, is not here: install.py keeps it at its newest, because the sites it reads change
+fastapi
+uvicorn

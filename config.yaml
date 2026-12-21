@@ -1,0 +1,162 @@
+# Models, downloads and checksums. Rules and thresholds are in the code, beside the step they belong to (PIPELINE.md describes them).
+
+# Separation models. `inference` overrides the model's own yaml.
+separation:
+  6stem:                  # BS-RoFormer-SW: mix -> vocals, drums, bass, guitar, piano, other
+    model_type: bs_roformer
+    config: models/6stem/BS-Rofo-SW-Fixed.yaml
+    checkpoint: models/6stem/BS-Rofo-SW-Fixed.ckpt
+    inference: {chunk_size: 588800, num_overlap: 2, batch_size: 1, use_amp: true}   # chunk ~13.4 s
+  drumsep:                # MDX23C DrumSep: drum stem -> kick, snare, toms, hi-hat, ride, crash
+    model_type: mdx23c
+    config: models/drumsep/aufr33-jarredou_DrumSep_model_mdx23c_ep_141_sdr_10.8059.yaml
+    checkpoint: models/drumsep/aufr33-jarredou_DrumSep_model_mdx23c_ep_141_sdr_10.8059.ckpt
+    inference: {chunk_size: 130560, num_overlap: 4, batch_size: 1, use_amp: true}   # chunk ~3 s
+  aufr33:                 # karaoke model 1: vocal stem -> lead
+    model_type: mel_band_roformer
+    config: models/karaoke/mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956_config.yaml
+    checkpoint: models/karaoke/mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt
+    inference: {batch_size: 1, use_amp: true}
+  gabox2:                 # karaoke model 2: vocal stem -> lead
+    model_type: mel_band_roformer
+    config: models/karaoke/config_mel_band_roformer_karaoke_gabox.yaml
+    checkpoint: models/karaoke/mel_band_roformer_karaoke_gabox_v2.ckpt
+    inference: {batch_size: 1, use_amp: true}
+
+# Code that is cloned, not copied in (ADTOF-pytorch has no licence). Commits = the ones tested.
+third_party:
+  msst: {url: "https://github.com/ZFTurbo/Music-Source-Separation-Training", commit: 5a3e16d1f7e6ac489bddbeb25069595527e170ce}
+  adtof-pytorch: {url: "https://github.com/xavriley/ADTOF-pytorch", commit: 85c192e78f716ea0b111cc8a5ee4a8f6a3a4f8a9}
+  PretrainedSED: {url: "https://github.com/fschmid56/PretrainedSED", commit: 1aa47e482f7e89904cba2338999345025d8b4e36}
+  dettato: {url: "https://github.com/kobimusic/dettato", commit: 097b0bd3061ff367e36d4f9a1b9970aa0a62ae1a}
+  SheetSage2-Refined: {url: "https://github.com/anime-song/SheetSage2-Refined", commit: edb9e7562be134aac92d1eadf5bfe868453d9386}
+  Tsumugi-Chords: {url: "https://github.com/anime-song/Tsumugi-Chords", commit: 755b1e2a3838853c66321dfe29a5fc2c7bf0c325}
+
+# Every weight file but ADTOF's, which comes with its clone; and alphaTab, which draws the PDFs. url null = by hand (MuScriptor's licence has to be accepted first); zip = the archive the GAME files come from.
+files:
+  models/6stem/BS-Rofo-SW-Fixed.ckpt:
+    sha256: 24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e
+    url: https://huggingface.co/enerjazzer/BS-ROFO-SW-Fixed/resolve/main/BS-Rofo-SW-Fixed.ckpt
+  models/6stem/BS-Rofo-SW-Fixed.yaml:
+    sha256: f9fada9f94e5ba2d2e4600196299459294bc5f532b314c209cc156ac63e4329b
+    url: https://huggingface.co/enerjazzer/BS-ROFO-SW-Fixed/resolve/main/BS-Rofo-SW-Fixed.yaml
+  models/drums/velocity.pkl:
+    sha256: f2e78d6278d6be975ca7eed423311017e6395528a6c6641cacf4dc30a4231742
+    url: https://raw.githubusercontent.com/miraer/drum2midi/ef2a36c062341ab0ea585874259ea396a94ae362/models/velocity.pkl
+  models/drumsep/aufr33-jarredou_DrumSep_model_mdx23c_ep_141_sdr_10.8059.ckpt:
+    sha256: d2a4aa53eb584d21eead358a4e66d1882ad182911be018f052b5da73be9096d0
+    url: https://github.com/openmirlab/mdxnet-infer/releases/download/weights-drumsep-v1/aufr33-jarredou_DrumSep_model_mdx23c_ep_141_sdr_10.8059.ckpt
+  models/drumsep/aufr33-jarredou_DrumSep_model_mdx23c_ep_141_sdr_10.8059.yaml:
+    sha256: 17d1649a227f841165bdb4c11a42082898192a1ea3ceab7e7e0b9293d6589dd6
+    url: https://github.com/openmirlab/mdxnet-infer/releases/download/weights-drumsep-v1/aufr33-jarredou_DrumSep_model_mdx23c_ep_141_sdr_10.8059.yaml
+  models/game/GAME-1.0.3-medium-onnx/bd2dur.onnx:
+    sha256: 6672d56b00f27a20e9bfaa92801c15e394bb520e49031d3ed2515b0a6cf27402
+    url: zip
+  models/game/GAME-1.0.3-medium-onnx/config.json:
+    sha256: 4d62b6d058a820e981184ea6f04605d37659c4331ee01979eb14a14be08af890
+    url: zip
+  models/game/GAME-1.0.3-medium-onnx/dur2bd.onnx:
+    sha256: 49d10d1ea186e43c51fd2c51cedb01a3852d363f1c7056ae77df50f7e8dd0996
+    url: zip
+  models/game/GAME-1.0.3-medium-onnx/encoder.onnx:
+    sha256: fb00295abf8156806a3bf2477ccadc9dd6a8f464fa4ee1a65c85100ce17e36fe
+    url: zip
+  models/game/GAME-1.0.3-medium-onnx/estimator.onnx:
+    sha256: 2662a01e24548dc3b9f8ebc081b26947873c01eeaa573c9d0a87e7bf2a43642b
+    url: zip
+  models/game/GAME-1.0.3-medium-onnx/segmenter.onnx:
+    sha256: 49c20f890d02f8877be4b092fae3913ec969e9236cf0a91e661e8bf52465ffda
+    url: zip
+  models/karaoke/config_mel_band_roformer_karaoke_gabox.yaml:
+    sha256: 16b726891076fd0bebab9ce038240b51afb22b04eac6026a7f0356178dcb65b7
+    url: https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/config_mel_band_roformer_karaoke_gabox.yaml
+  models/karaoke/mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt:
+    sha256: 1de20d459332fe8869aeb01327a31df0032262706e1365114e852dc271779813
+    url: https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt
+  models/karaoke/mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956_config.yaml:
+    sha256: b35077d94861f068097cce1a5e54633c055e7dcc2613eade4e4dc7c7c9c3f48b
+    url: https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956_config.yaml
+  models/karaoke/mel_band_roformer_karaoke_gabox_v2.ckpt:
+    sha256: ec34be50327aeaf1a996c27977f5c30d1ac80c0076d69683d3e5184c31ea29d3
+    url: https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/mel_band_roformer_karaoke_gabox_v2.ckpt
+  models/muscriptor/medium/config.json:
+    sha256: 43e13a70fc9ae0af36b7447c06f3eac2282daeb69d79c1ff840ede7fdaa26a3b
+    url: null
+  models/muscriptor/medium/model.safetensors:
+    sha256: ac80adbdf85d87231735fd948af7013441c0afced316c4e9067fd5d8a7fb97ec
+    url: null
+  models/other/dettato/dettato/config.json:
+    sha256: d56621d0485d9372c96a5a49279217bed7848b3a6c0290af44caf9f63facb0ff
+    url: https://huggingface.co/kobimusic/dettato/resolve/main/config.json
+  models/other/dettato/dettato/model.safetensors:
+    sha256: 696d22c5341c6e3df1bdb5670cb7945b65aa36f06811dfa5dfe73dc06cd53be5
+    url: https://huggingface.co/kobimusic/dettato/resolve/main/model.safetensors
+  models/other/dettato/dettato-evidence/config.json:
+    sha256: 5052292c6442556ffc86a849842b227f8a78a31580caa69b63057b2462c769cd
+    url: https://huggingface.co/kobimusic/dettato-evidence/resolve/main/config.json
+  models/other/dettato/dettato-evidence/model.safetensors:
+    sha256: 25f06767a6ad72a9d409701b11ae500bd54622b3d7ddde8dd51152a148a3833a
+    url: https://huggingface.co/kobimusic/dettato-evidence/resolve/main/model.safetensors
+  models/other/dettato/dettato-grouper/config.json:
+    sha256: 025e37426753b3b6b648d905d004bad94d4bce49f81511d7125fc37dd468e667
+    url: https://huggingface.co/kobimusic/dettato-grouper/resolve/main/config.json
+  models/other/dettato/dettato-grouper/model.safetensors:
+    sha256: 4d46f18dc59201d4392b5ee31a3e0640ea89268cf1fa7b8b087dcd910193e07c
+    url: https://huggingface.co/kobimusic/dettato-grouper/resolve/main/model.safetensors
+  models/rap/BEATs_strong_1.pt:
+    sha256: db13a79ae90a0cfd0f9911a6a1d8cdb89324322bee642dcfe32de022123b8b54
+    url: https://github.com/fschmid56/PretrainedSED/releases/download/v0.0.1/BEATs_strong_1.pt
+  models/sheetsage2-refined/config.json:
+    sha256: 4673b3055583e03d400a62247bddf31d550ebfc6816da548b7269d95cf12a082
+    url: https://huggingface.co/anime-song/SheetSage2-Refined/resolve/5e9c494941b8c0bb322d9f17f365a6f886d5e562/config.json
+  models/sheetsage2-refined/heads/beat-v7u.safetensors:
+    sha256: 52e60b821924a3100ffd523c12d5851dd445f1f92356da4ed6c969daf5f3ab07
+    url: https://huggingface.co/anime-song/SheetSage2-Refined/resolve/5e9c494941b8c0bb322d9f17f365a6f886d5e562/heads/beat-v7u.safetensors
+  models/sheetsage2-refined/heads/chord-detail-c3.safetensors:
+    sha256: 301048eaedcafa65d871cc822dedbaa29efddd9d7fae59c35349b0b91934c60a
+    url: https://huggingface.co/anime-song/SheetSage2-Refined/resolve/5e9c494941b8c0bb322d9f17f365a6f886d5e562/heads/chord-detail-c3.safetensors
+  models/sheetsage2-refined/heads/key-k10.safetensors:
+    sha256: af7985790665922da185ab20dab719ebd6c449f3793fa4f597fd4dd48f360d15
+    url: https://huggingface.co/anime-song/SheetSage2-Refined/resolve/5e9c494941b8c0bb322d9f17f365a6f886d5e562/heads/key-k10.safetensors
+  models/sheetsage2-refined/heads/melody-m4.safetensors:
+    sha256: 0e5ddc07e8322a23667db266d35527a86ff28210d553503fe8cbcc71a9fa65ef
+    url: https://huggingface.co/anime-song/SheetSage2-Refined/resolve/5e9c494941b8c0bb322d9f17f365a6f886d5e562/heads/melody-m4.safetensors
+  models/sheetsage2-refined/sheetsage2/model.safetensors:
+    sha256: 68ea331558421117c5cdffe7f26c80ed1296fca3780508b7262810915e90ff26
+    url: https://huggingface.co/anime-song/SheetSage2-Refined/resolve/5e9c494941b8c0bb322d9f17f365a6f886d5e562/sheetsage2/model.safetensors
+  models/torch/hub/checkpoints/beat_this-final0.ckpt:
+    sha256: 8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331
+    url: https://cloud.cp.jku.at/public.php/dav/files/7ik4RrBKTS273gp/final0.ckpt
+  models/tsumugi-chords/chord-model.safetensors:
+    sha256: 6b62daef6d164ca433486abdda1b74a5e513c48297a4f57e0e19fdf536c0ee0a
+    url: https://huggingface.co/anime-song/Tsumugi-Chords/resolve/a6731e1eea7353773188421702ff67049a84ce7a/chord-model.safetensors
+  models/tsumugi-chords/chord_lm.npz:
+    sha256: a801c54a78401a464d8546ae5ffade6d59fcf9f51f3e2c83d939e9ebdf34ab0f
+    url: https://huggingface.co/anime-song/Tsumugi-Chords/resolve/a6731e1eea7353773188421702ff67049a84ce7a/chord_lm.npz
+  models/tsumugi-chords/config.json:
+    sha256: 6f880e8ab651a456530b9432cee0dd8d894f5a6b6c0a099e929adf586f306880
+    url: https://huggingface.co/anime-song/Tsumugi-Chords/resolve/a6731e1eea7353773188421702ff67049a84ce7a/config.json
+  models/tsumugi-chords/semi_tables.npz:
+    sha256: c3d3fc2f38d79b617d27cc77f876792900b33f00d5e1741dd67f895450d3c1b9
+    url: https://huggingface.co/anime-song/Tsumugi-Chords/resolve/a6731e1eea7353773188421702ff67049a84ce7a/semi_tables.npz
+  third_party/alphatab/alphaTab.min.js:
+    sha256: 79011262ce4deb27dfc821c7fb6605a7e7ee49c6c6e01e2288e341e47f109c58
+    url: https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.9.0/dist/alphaTab.min.js
+  third_party/alphatab/font/Bravura.woff2:
+    sha256: 181e0e7c4889f9ad57dde0a11988fa61b941617aa499ecdb9dfd4713896c2b19
+    url: https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.9.0/dist/font/Bravura.woff2
+# Programs fetched into tools/ only when the computer lacks them (`inside` = the folder in the zip that holds them); the start script puts tools/ first on the PATH. uv, which brings Python, is fetched by the start script itself.
+# The versions tested; git is needed to install, ffmpeg (and ffprobe) to make songs and read their tags.
+tools:
+  git:
+    url: https://github.com/git-for-windows/git/releases/download/v2.54.0.windows.1/MinGit-2.54.0-64-bit.zip
+    sha256: 04f937e1f0918b17b9be6f2294cb2bb66e96e1d9832d1c298e2de088a1d0e668
+    inside: ""
+    bin: cmd
+  ffmpeg:
+    url: https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-essentials_build.zip
+    sha256: 60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba
+    inside: ffmpeg-9.0.2-essentials_build
+    bin: bin
+game_zip: https://github.com/openvpi/GAME/releases/download/v1.0.3/GAME-1.0.3-medium-onnx.zip
+muscriptor_page: https://huggingface.co/MuScriptor/muscriptor-medium

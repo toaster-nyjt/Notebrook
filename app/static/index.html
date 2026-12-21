@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notebrook</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="app" id="app">
+<header class="top">
+  <a class="libbtn" href="/"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3 5 9l6 6"/></svg><span>Library</span></a>
+  <div class="titles">
+    <h1 id="title"></h1><span class="artist" id="artist"></span>
+    <div class="pop"><button class="chip" id="chip" aria-expanded="false" hidden></button><div class="menu" id="songMenu" hidden></div></div>
+  </div>
+  <span class="mark">Notebrook</span>
+  <div class="pop">
+    <button class="dlbtn" id="dlBtn" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v9M5 8l4 4 4-4M3 15h12"/></svg><span>Download</span><svg class="turn" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button>
+    <div class="menu right" id="dlMenu" role="dialog" aria-label="Download" hidden></div>
+  </div>
+</header>
+
+<div class="stage" id="stage">
+  <section class="art" id="art" aria-label="Video"></section>
+  <div class="veil" id="veil" hidden></div>
+  <section class="mix" aria-label="Parts and volume"><div class="notes" id="notes"></div></section>
+  <section class="brook" aria-label="Notes going by"><canvas id="brook" role="img"></canvas></section>
+  <div class="board" aria-hidden="true"></div>
+  <main class="page" id="page">
+    <div class="phead" id="phead"></div>
+    <div class="pwarn" id="pwarn" role="note" hidden></div>
+    <div class="sheet" id="sheet">
+      <div class="blankp" id="blank" hidden></div>
+      <div class="atwrap" id="atwrap"><div id="marks"></div><div id="at"></div></div>
+    </div>
+    <div class="hint" id="hint" hidden>To repeat bars, hold the right mouse button and drag over them</div>
+  </main>
+  <div class="cover" id="cover" hidden>
+    <div class="leaf">
+      <div class="face">
+        <div class="spine" aria-hidden="true"></div><div class="ribbon" aria-hidden="true"></div>
+        <div class="label"><div class="btitle" id="bTitle"></div><div class="bartist" id="bArtist" hidden></div><div id="bBody"></div></div>
+        <div class="bmark">Notebrook</div>
+      </div>
+      <div class="inside" aria-hidden="true"></div>
+    </div>
+  </div>
+</div>
+
+<footer class="footer" id="foot">
+  <div class="transport">
+    <button class="back" id="back" aria-label="Back one bar" title="Back one bar"><svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true"><path d="M18 4v14L8 11zM4 4h3v14H4z"/></svg></button>
+    <button class="play" id="play" aria-label="Play" disabled><svg width="26" height="26" viewBox="0 0 26 26" fill="currentColor" aria-hidden="true"><path id="playIcon" d="M7 3.5v19L22 13z"/></svg></button>
+    <div class="clock"><b id="bar">Bar 1</b><span id="time">0:00 / 0:00</span></div>
+  </div>
+  <div class="wave">
+    <div class="span" id="loopSpan" hidden></div>
+    <svg viewBox="0 0 1000 48" preserveAspectRatio="none" aria-hidden="true"><path id="waveLeft" stroke="#6fa5a8" stroke-width="2.2"/><path id="waveDone" stroke="var(--tone)" stroke-width="2.2"/></svg>
+    <input class="ghost" id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in the song">
+  </div>
+  <button class="morebtn" id="moreBtn" aria-expanded="false">Speed 100%</button>
+  <div class="extras">
+    <div class="speed"><span style="font-weight:600">Speed</span><input id="speed" type="range" min="40" max="100" step="5" value="100" aria-label="Speed" style="--v:100%"><output id="speedOut">100%</output></div>
+    <div class="togs">
+      <button class="tog" id="count" aria-pressed="false" title="One bar of clicks before it starts">Count in</button>
+      <button class="tog" id="click" aria-pressed="false" title="A click on every beat">Click</button>
+    </div>
+    <div class="loopnote" id="loopBox" hidden><span id="loopNote"></span><button id="stopLoop">Stop repeating</button></div>
+  </div>
+</footer>
+<div id="msg" role="status"></div>
+</div>
+<script>
+// Coming from a book in the library: before the first paint, the closed book sits exactly where that book was, alone on the desk (book.js then zooms it to its place).
+(() => {
+  const id = decodeURIComponent(location.pathname.split('/')[2] || ''), rect = JSON.parse(sessionStorage.getItem('nb.rect') || 'null');
+  if (!id || sessionStorage.getItem('nb.open') !== id) return;
+  document.body.classList.add('book', 'shelf');
+  const c = document.getElementById('cover');
+  c.hidden = false;
+  document.getElementById('bTitle').textContent = sessionStorage.getItem('nb.title') || '';
+  const by = sessionStorage.getItem('nb.artist') || '', ba = document.getElementById('bArtist');
+  ba.textContent = by; ba.hidden = !by;
+  if (!rect || innerWidth < 900 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  // the cover, scaled to fit inside the clicked book and centred on it; over it, that book as the library drew it, which fades as the cover zooms (book.js)
+  const r = c.getBoundingClientRect(), s = Math.min(rect.w / r.width, rect.h / r.height);
+  const x = rect.x + (rect.w - r.width * s) / 2, y = rect.y + (rect.h - r.height * s) / 2;
+  c.style.transformOrigin = '0 0'; c.style.transition = 'none';
+  c.style.transform = `translate(${x - r.left}px, ${y - r.top}px) scale(${s})`;
+  const g = document.createElement('div');
+  g.className = 'libbook shelfcopy'; g.setAttribute('aria-hidden', 'true'); g.innerHTML = sessionStorage.getItem('nb.card') || '';
+  Object.assign(g.style, { left: (rect.x - x) / s + 'px', top: (rect.y - y) / s + 'px', width: rect.w + 'px', height: rect.h + 'px', transform: `scale(${1 / s})` });
+  c.append(g);
+})();
+</script>
+<script src="/static/vendor/SignalsmithStretch.js"></script>
+<script src="/alphatab/alphaTab.min.js"></script>
+<script src="/static/engine.js"></script>
+<script src="/static/screen.js"></script>
+<script src="/static/book.js"></script>
+</body>
+</html>

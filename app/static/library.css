@@ -1,0 +1,25 @@
+/* The library page: the songs as closed notebooks lying on the desk. The books themselves are styled in app.css, because the song's page draws the clicked one too (for the zoom). */
+body.lib{min-height:100vh;animation:libin .25s ease-out}
+@keyframes libin{from{opacity:0}}
+.lib .fill{flex:1 1 0}
+.lib-shelf{max-width:1240px;margin:0 auto;padding:8px 28px 60px}
+.lib-shelf h1{margin:10px 0 6px;font-size:30px;letter-spacing:-.02em}
+.intro{margin:0 0 6px;max-width:620px;color:#cfe6e6;font-size:17px}
+.books{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:34px 28px;padding-top:18px}
+/* deleting a song: a button on the book (on hover or keyboard focus), then a question */
+.item{position:relative}
+.del{position:absolute;top:8px;right:8px;z-index:2;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:rgba(8,34,40,.86);color:#fff;display:grid;place-items:center;cursor:pointer;opacity:0;transition:opacity .15s}
+.item:hover .del,.del:focus-visible{opacity:1}
+.del:hover{background:#a33a1a}
+#own,#ask{border:0;border-radius:12px;padding:20px 22px;max-width:400px;background:#fff;color:var(--ink);box-shadow:0 16px 40px rgba(6,28,33,.45);color-scheme:light}
+#own::backdrop,#ask::backdrop{background:rgba(4,22,27,.6)}
+#own p,#ask p{margin:8px 0 16px;color:#3c5155;text-wrap:pretty}
+.askTitle{font-size:20px;font-weight:700}
+.askBtns{display:flex;justify-content:flex-end;gap:8px}
+.askBtns button{min-height:44px;padding:0 16px;border:0;border-radius:8px;font-weight:700}
+.keep{background:#e7eff0;color:var(--ink)}.mine{background:var(--ink);color:#fff}.gone{background:#a33a1a;color:#fff}
+.drop{position:fixed;inset:12px;z-index:60;border:3px dashed var(--accent);border-radius:16px;background:rgba(10,44,51,.88);display:grid;place-items:center;font-size:26px;font-weight:700;pointer-events:none}
+/* opening a book: everything but it fades, and it comes to rest */
+.lib .top,.lib-shelf h1,.intro,.item{transition:opacity .2s}
+body.leaving .top,body.leaving .lib-shelf h1,body.leaving .intro,body.leaving .item:not(.go){opacity:0}
+body.leaving .item.go .libbook{transform:none;transition:transform .18s}

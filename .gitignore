@@ -1,0 +1,14 @@
+.venv/
+.venv-*/
+__pycache__/
+*.egg-info/
+third_party/
+models/
+songs/
+results/
+*.wav
+*.mp3
+*.flac
+*.part
+tools/
+CLAUDE.md
