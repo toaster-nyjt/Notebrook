@@ -53,8 +53,8 @@ class Separator:
         self.model, self.config = model.to(self.device).eval(), config
         self.settings = {"checkpoint": cfg["checkpoint"], **cfg["inference"]}
 
-    def __call__(self, audio: np.ndarray) -> dict:
-        """(2, samples) at 44.1 kHz -> {instrument: (2, samples)}, same length, starting at sample 0."""
+    def __call__(self, audio: np.ndarray, progress=None) -> dict:
+        """(2, samples) at 44.1 kHz -> {instrument: (2, samples)}, same length, starting at sample 0. progress: called before every chunk with the share done (0-1)."""
         inference = self.config.inference
         size = inference.get("chunk_size", self.config.audio.chunk_size)
         step = size // inference.num_overlap
@@ -64,7 +64,10 @@ class Separator:
         def model(x):
             """demix's last chunks start after the song's end, in the padding it cuts off again: they aren't worked out."""
             nonlocal shape
-            if next(number) * inference.batch_size * step >= end:
+            at = next(number) * inference.batch_size * step
+            if progress:
+                progress(min(1.0, at / end))
+            if at >= end:
                 return torch.zeros((len(x), *shape[1:]), device=x.device)
             out = self.model(x)
             shape = out.shape

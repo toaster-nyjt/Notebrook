@@ -256,6 +256,7 @@ The stems and the MIDI to use: see [README.md](README.md). Everything else a ste
 |---|---|---|
 | `notebrook.json`, `video.<ext>`, `cover.<ext>`, `run.log` | the app | the model chosen (theta, omega), the file the song was made from, its title, artist and cover art (read once from the file's tags, or what the site said for a link), its video; `run.py`'s output when the app started it |
 | `progress.json` | `run.py` | the run's state (running, done, failed, stopped) and every step in order: state (waiting, running, done, failed, skipped), seconds, the stems it finishes; rewritten at each change, from the run's first second. A run killed outright can't mark itself stopped: `pid` says which process to check |
+| `separating.json` | separation | the share of the step that is done (0-1), counted in the chunks the models have finished; only there while it runs, for the app's progress bar |
 | `run_manifest.json` | separation | models, settings, times |
 | `stems/NN_6stem_*.wav`, `stems/tests/P/` | separation | the stereo run; the mono run |
 | `stems/tests/rebuild.json` | separation | what the rebuild took and flagged |

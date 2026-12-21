@@ -155,11 +155,23 @@ def weight(step: str) -> int:
     return WEIGHT.get(step, 75) if "," not in step else 75          # "bass,piano,guitar": one process
 
 
+_shown = {}                                                          # folder -> (the run's start, the highest percent shown)
+
+
+def forward(folder: Path, run, percent: int) -> int:
+    """The percent to show: within a run it never goes back."""
+    before = _shown.get(folder, (None, 0))
+    if before[0] == run:
+        percent = max(percent, before[1])
+    _shown[folder] = run, percent
+    return percent
+
+
 def status(folder: Path) -> dict:
     """The run's state for the screen: done, running, failed or stopped; its share done (0-100), what it is doing, the parts ready."""
     p = _read(folder / "progress.json")
-    if not p:
-        return {"state": "running", "percent": 0, "step": SAY["separate"], "parts": []}
+    if not p:                                                          # not there yet, or being rewritten this moment
+        return {"state": "running", "percent": _shown.get(folder, (None, 0))[1], "step": SAY["separate"], "parts": []}
     state = p.get("state", "running")
     if state == "running" and not _alive(p.get("pid")):
         state = "stopped"                                          # killed outright: it can't mark itself
@@ -168,7 +180,9 @@ def status(folder: Path) -> dict:
     done = sum(weight(s["step"]) for s in steps if s["state"] in ("done", "skipped", "failed"))
     running = [s for s in steps if s["state"] == "running"]
     now = None if not running else running[0] if len(running) < 2 else next((s for s in running if s["step"] != "vocals"), running[0])   # the split runs beside tempo, drums and flags
-    if now and state == "running":
+    if now and state == "running" and now["step"] == "separate":      # it counts its own work: right on a slow graphics card too
+        done += (_read(folder / "separating.json") or {}).get("share", 0) * weight("separate")
+    elif now and state == "running":
         try:
             since = (datetime.now().astimezone() - datetime.fromisoformat(p["updated"])).total_seconds()
         except (KeyError, ValueError):
@@ -178,7 +192,7 @@ def status(folder: Path) -> dict:
     if any(s["step"] == "score" and s["state"] == "done" for s in steps) or state == "done":
         parts = ["vocals", "drums", "bass", "guitar", "piano", "other"]
     failed = next((s["step"] for s in steps if s["state"] == "failed"), None)
-    return {"state": state, "percent": 100 if state == "done" else round(100 * done / total), "step": SAY.get((now or {}).get("step", "").split(",")[0], "Writing bass, guitar and piano") if now else "",
+    return {"state": state, "percent": forward(folder, p.get("started"), 100 if state == "done" else round(100 * done / total)), "step": SAY.get((now or {}).get("step", "").split(",")[0], "Writing bass, guitar and piano") if now else "",
             "parts": parts, "failed": SAY.get((failed or "").split(",")[0], "Writing bass, guitar and piano") if failed else None}
 
 

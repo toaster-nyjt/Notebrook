@@ -52,6 +52,11 @@ class Progress:
                 if seconds is not None:
                     s["seconds"] = round(seconds)
         self.write()
+        if name == "separate" and state != "running":           # its own count of its share (pipeline/separate.py): only after the step is marked, or the app's bar falls back
+            try:
+                self.file.with_name("separating.json").unlink(missing_ok=True)
+            except OSError:                                    # a reader holds it open; it isn't read any more
+                pass
 
     def end(self, state: str):
         self.data["state"] = state

@@ -8,6 +8,7 @@ How it works, step by step, with every rule and number: [PIPELINE.md](PIPELINE.m
 ## What it needs
 
 - Windows 10 or 11 with an NVIDIA graphics card, 6 GB or more (it was made on an RTX 3060 Laptop GPU), with its newest driver.
+- **On a laptop, keep the charger plugged in while a song is made.** On battery the graphics card gets much less power: separating a 5-minute song took 12 minutes instead of 2.
 - About 14 GB of disk for the install, and about 3 GB for each song.
 - An internet connection for the setup: about 11 GB of downloads, under an hour at 2-3 MB/s.
 

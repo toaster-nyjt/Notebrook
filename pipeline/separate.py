@@ -7,6 +7,7 @@ Both runs are 6stem: once on the mix, once on the mix folded to mono ((L + R) / 
 import argparse
 import datetime as dt
 import json
+import os
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -22,6 +23,27 @@ from pipeline.song import SIX, new_folder
 from pipeline.spectral import SR
 
 KIT_LABELS = {"hh": "hihat"}                                   # DrumSep's name -> file name
+SECONDS = {"load": 10, "stereo run": 42, "drumsep": 26, "mono run": 40, "rebuild": 18}   # about, for a 5-minute song: each part's share of the progress
+
+
+class Progress:
+    """<folder>/separating.json, for the app: the share of this step that is really done (0-1), from the chunks the models have finished. run.py removes it once the step is marked done."""
+
+    def __init__(self, folder: Path):
+        self.file, self.share = folder / "separating.json", None
+
+    def __call__(self, part: str, done: float = 0.0):
+        names = list(SECONDS)
+        share = round((sum(SECONDS[n] for n in names[:names.index(part)]) + SECONDS[part] * done) / sum(SECONDS.values()), 2)
+        if share == self.share:
+            return
+        new = self.file.with_name("separating.json.part")
+        try:
+            new.write_text(json.dumps({"share": share}), encoding="utf-8")
+            os.replace(new, self.file)
+            self.share = share
+        except OSError:                                        # a reader holds the file open: the next chunk writes it
+            pass
 
 
 def separate(song: Path, folder: Path | None = None) -> Path:
@@ -42,12 +64,14 @@ def separate(song: Path, folder: Path | None = None) -> Path:
         print(f"  {name}: {times[name]} s", flush=True)
         return out
 
+    progress = Progress(folder)
+    progress("load")
     disk = ThreadPoolExecutor(2)                               # files are written while the next model runs
     written = []
     write = lambda path, x: written.append(disk.submit(lambda: sf.write(path, x[:, :mix.shape[1]].astype(np.float32).T, sr, subtype="FLOAT")))
     models = {n: timed(f"load {n}", lambda n=n: Separator(n)) for n in ("6stem", "drumsep")}
-    six = timed("stereo run", lambda: models["6stem"](mix))
-    kit = timed("drumsep", lambda: models["drumsep"](six["drums"]))
+    six = timed("stereo run", lambda: models["6stem"](mix, lambda x: progress("stereo run", x)))
+    kit = timed("drumsep", lambda: models["drumsep"](six["drums"], lambda x: progress("drumsep", x)))
     write(stems / "00_original_mix.wav", mix)
     write(stems / "01_6stem_vocals.wav", six["vocals"])
     write(stems / "04_6stem_drums.wav", six["drums"])
@@ -56,7 +80,7 @@ def separate(song: Path, folder: Path | None = None) -> Path:
         write(stems / f"{i:02d}_{name}.wav", x)
     del six, kit, rest
     mono = np.repeat(mix.mean(axis=0, keepdims=True), 2, axis=0)
-    p = timed("mono run", lambda: models["6stem"](np.ascontiguousarray(mono, dtype=np.float32)))
+    p = timed("mono run", lambda: models["6stem"](np.ascontiguousarray(mono, dtype=np.float32), lambda x: progress("mono run", x)))
     for k in SIX:
         write(stems / "tests" / "P" / f"{k}.wav", p[k])
     (folder / "run_manifest.json").write_text(json.dumps({
@@ -66,7 +90,9 @@ def separate(song: Path, folder: Path | None = None) -> Path:
         w.result()
     models.clear()
     torch.cuda.empty_cache()                                   # the models' memory, before the rebuild
+    progress("rebuild")
     rebuild.rebuild(folder)
+    progress("rebuild", 1.0)
     return folder
 
 
