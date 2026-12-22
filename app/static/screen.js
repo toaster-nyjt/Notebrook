@@ -30,7 +30,13 @@ const S = {
 const barAt = t => { let i = 0; while (i + 1 < info.bars.length && info.bars[i + 1][0] <= t + 1e-3) i++; return i; };
 const barStart = i => info.bars[Math.max(0, Math.min(info.bars.length - 1, i))][0];
 const barEnd = i => i + 1 < info.bars.length ? info.bars[i + 1][0] : info.seconds;
-const clock = x => Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0');
+const nearestBar = t => {
+  const i = barAt(t), c = [barStart(i)];
+  if (i + 1 < info.bars.length) c.push(barStart(i + 1));
+  if (t < info.bars[0][0]) c.push(0);                          // before the first bar: the song's start
+  return c.reduce((a, b) => Math.abs(b - t) < Math.abs(a - t) ? b : a);
+};
+const clock = x =>Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0');
 // seconds -> quarters from bar 1, along the beats the song map heard
 let QT = [], QQ = [];
 const quarters = t => {
@@ -136,7 +142,7 @@ function renderHead() {
 // ---- the sheet: alphaTab, moved along by the sound's clock (timing.json says when each beat of the score sounds) ---------------------------------------------
 const perLine = () => { const w = $('sheet').clientWidth; return w < 420 ? 1 : w < 760 ? Math.min(2, S.perLine) : S.perLine; };
 const hasTab = () => !!score && score.tracks[0].staves.length > 1 && score.tracks[0].staves.some(s => s.showTablature);
-let loadedSheet = null, staves = null, loading = 0, pressed = -1e9, shownSystem = -1;
+let loadedSheet = null, staves = null, loading = 0, shownSystem = -1;
 // while it plays, the page turns when the music reaches a new line: that line goes second from the top, the one before it stays in view (the first line: the top of the page)
 function turn(force) {
   if (!score || !api.renderer.boundsLookup || (!P.on && !force)) return;
@@ -193,6 +199,7 @@ async function loadSheet() {
   const x = await (await fetch(API() + 'score/' + encodeURIComponent(v.sheet) + '.musicxml')).arrayBuffer();
   if (n !== loading) return;
   score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(new Uint8Array(x), api.settings);
+  restBars = new Set(score.masterBars.map((m, i) => i).filter(i => score.tracks[0].staves.every(st => { const v = st.bars[i] && st.bars[i].voices; return v && v[0].beats.length === 1 && v.every(x => x.beats.every(b => b.isRest)); })));
   score.applyFlatSyncPoints(timing.map(([i, p, ms]) => ({ barIndex: i, barOccurence: 0, barPosition: p, millisecondOffset: ms })));
   notation();
   renderHead();
@@ -202,6 +209,25 @@ async function loadSheet() {
 }
 function rerender() { if (!score) return; notation(); api.settings.display.barsPerRow = perLine(); api.settings.display.scale = ZOOMS[S.zoom]; api.updateSettings(); api.render(); }
 const tell = () => { const o = api && api.player && api.player.output; if (o && o.updatePosition) o.updatePosition(P.heard() * 1000); };
+
+// a bar holding only a rest: alphaTab draws the rest, and puts its cursor, in the middle of the bar. There the app's own cursor goes across the bar instead,
+// from where a first note would stand (the start of the bar's beat area) to its end, along with the sound
+let restBars = new Set(), barBox = new Map(), staleX = null, staleSince = 0;
+function restCursor() {
+  const c = document.querySelector('#at .at-cursor-beat'), mine = $('restcur');
+  const t = P.heard(), i = info ? barAt(t) : -1, mb = score && restBars.has(i) ? barBox.get(i) : null;
+  const show = !!(c && mb && mb.bars[0] && mb.bars[0].beats[0]);
+  const cx = c ? new DOMMatrix(getComputedStyle(c).transform).m41 : 0;
+  if (show) {
+    const x0 = mb.bars[0].beats[0].realBounds.x + 4, x1 = mb.realBounds.x + mb.realBounds.w - 6, v = mb.visualBounds;   // the same height as alphaTab's cursor
+    const f = Math.max(0, Math.min(1, (t - barStart(i)) / Math.max(0.01, barEnd(i) - barStart(i))));
+    mine.style.transform = `translate(${(x0 + f * (x1 - x0)).toFixed(1)}px, ${v.y}px)`;
+    mine.style.height = v.h + 'px';
+    staleX = cx; staleSince = performance.now();
+  } else if (staleX !== null && (cx !== staleX || performance.now() - staleSince > 200)) staleX = null;
+  if (mine.hidden === show) mine.hidden = !show;
+  $('at').classList.toggle('restbar', show || staleX !== null);     // alphaTab's own cursor comes back once it has left the rest (no frame at its old place)
+}
 
 // repeated bars are tinted in the part's colour, on the sheet and in the bottom bar
 function drawMarks() {
@@ -378,6 +404,8 @@ function footer() {
   $('time').textContent = clock(t) + ' / ' + clock(info.seconds);
   if (i !== lastBar) { lastBar = i; $('bar').textContent = 'Bar ' + info.bars[i][1]; renderChip(); }
   if (document.activeElement !== $('seek')) $('seek').value = Math.round(1000 * t / info.seconds);
+  const vs = $('vscrub');
+  if (vs && document.activeElement !== vs) { vs.value = Math.round(1000 * t / info.seconds); vs.style.setProperty('--v', vs.value / 10 + '%'); }
   drawWave();
 }
 function playing(on) {
@@ -388,10 +416,25 @@ function play() {
   if (P.on) return;
   Engine.play(S.count);
   playing(true);
-  if (api && api.player) api.play();
 }
-function pause() { Engine.pause(); playing(false); if (api && api.player) api.pause(); tell(); }
-function seek(t) { Engine.seek(t); tell(); drawWave(true); setTimeout(() => turn(true), 0); }
+function pause() { Engine.pause(); playing(false); syncSheet(); tell(); }
+// the sheet is told to play only once the music is heard: while it waits (the count-in, the first moment), alphaTab would slide its cursor towards the next beat
+let sheetGoing = false;
+function syncSheet() {
+  if (!api || !api.player) return;
+  const going = P.on && Engine.C.currentTime - (Engine.C.outputLatency || 0) >= P.since;
+  if (going === sheetGoing) return;
+  sheetGoing = going;
+  if (going) api.play(); else { api.pause(); tell(); }
+}
+// stay: the bar went to was clicked on the sheet, so it is in view: the page stays where it is (its line counts as the one shown, so playing turns from there)
+function seek(t, stay) {
+  Engine.seek(t); tell(); drawWave(true);
+  if (!stay) { setTimeout(() => turn(true), 0); return; }
+  const sys = score && api.renderer.boundsLookup ? api.renderer.boundsLookup.staffSystems : [], i = barAt(t);
+  const k = sys.findIndex(x => x.bars.some(b => b.index === i));
+  if (k >= 0) shownSystem = k;
+}
 window.seek = seek;
 window.setSpeed = r => { S.speed = Math.round(r * 100); $('speed').value = S.speed; speedShown(); Engine.speed(r); };
 const speedShown = () => { $('speedOut').textContent = S.speed + '%'; $('speed').style.setProperty('--v', (S.speed - 40) / 60 * 100 + '%'); $('moreBtn').textContent = S.more ? 'Less' : 'Speed ' + S.speed + '%'; };
@@ -513,6 +556,7 @@ function renderArt() {
   let v = $('video');
   if (!v) {
     a.innerHTML = `<div class="frame" id="frame"><video id="video" muted playsinline preload="auto" src="${API()}video" aria-label="The video"></video>
+      <input class="vscrub" id="vscrub" type="range" min="0" max="1000" value="0" aria-label="Position in the video" style="--v:0%">
       <div class="vbtns"><button class="size" data-act="vsize"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="sizeIcon"/></svg></button>
       <button data-act="vhide" aria-label="Hide the video" title="Hide the video"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 10h12"/></svg></button></div></div>
       <button class="showv" data-act="vshow" hidden><svg width="20" height="18" viewBox="0 0 20 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h11v12H2zM13 8l5-3v8l-5-3"/></svg><span>Show the video</span></button>`;
@@ -532,7 +576,27 @@ function changedPart() {
 function layout() {
   const short = innerWidth >= 900 && innerHeight < 780;
   $('stage').classList.toggle('short', short);
+  document.documentElement.style.setProperty('--top-h', document.querySelector('.top').offsetHeight + 'px');
   document.documentElement.style.setProperty('--foot-h', $('foot').offsetHeight + 'px');
+  placeBrook();
+}
+// the stream fills the column under the notes; where that leaves it too little room, a smaller one goes into the bottom bar, left of the transport
+// (not on a wide window with the video larger, where it lies beside the notes, nor in one column)
+let brookInFoot = false;
+function placeBrook() {
+  const st = $('stage'), side = st.classList.contains('big') && matchMedia('(min-width: 1700px)').matches;
+  let foot = false;
+  if (innerWidth >= 900 && !side) {
+    const room = st.getBoundingClientRect().bottom - $('notes').getBoundingClientRect().bottom - 26;   // the column's paddings
+    foot = room < (brookInFoot ? 92 : 80);
+  }
+  if (foot === brookInFoot) return;
+  brookInFoot = foot;
+  const b = document.querySelector('section.brook');
+  document.body.classList.toggle('footbrook', foot);
+  if (foot) $('foot').prepend(b); else st.insertBefore(b, st.querySelector('.board'));
+  document.documentElement.style.setProperty('--foot-h', $('foot').offsetHeight + 'px');
+  drawBrook();
 }
 
 // one handler for every control, by its data-act
@@ -576,7 +640,7 @@ window.openSong = async id => {
   const resume = JSON.parse(sessionStorage.getItem('nb.resume') || 'null');
   sessionStorage.removeItem('nb.resume');
   if (resume && resume.id === id && info.parts[resume.part]) S.part = resume.part;
-  await Engine.open(info, { end: () => { playing(false); if (api && api.player) api.pause(); tell(); }, fail }, API());
+  await Engine.open(info, { end: () => { playing(false); syncSheet(); tell(); }, fail }, API());
   window.C = Engine.C; window.master = Engine.master; window.gains = Engine.gains;
   levels();
   if (Math.abs(info.cents) >= 5) Engine.shift(-info.cents / 100);
@@ -586,7 +650,8 @@ window.openSong = async id => {
   set.core.fontDirectory = '/alphatab/font/'; set.core.useWorkers = false; set.core.enableLazyLoading = false;   // the whole sheet drawn at once, before the book opens (lazy drawing stalled the opening)
   set.display.layoutMode = alphaTab.LayoutMode.Page; set.display.barsPerRow = 4; set.display.scale = ZOOMS[S.zoom];
   set.display.resources.secondaryGlyphColor = set.display.resources.mainGlyphColor;
-  set.player.playerMode = alphaTab.PlayerMode.EnabledExternalMedia; set.player.enableCursor = true; set.player.enableUserInteraction = true;
+  set.player.playerMode = alphaTab.PlayerMode.EnabledExternalMedia; set.player.enableCursor = true;
+  set.player.enableUserInteraction = false;    // clicks on the sheet are the app's own (to the clicked bar's start): alphaTab's would first move its cursor to the clicked note
   set.player.scrollMode = alphaTab.ScrollMode.Off;
   set.player.enablePlaybackRangeSelection = false;   // alphaTab's own left-drag selection: not used (repeat is ours), and it crashed drawing its highlight
   // the page shows the part's name, the song's key and tempo are in the top bar: alphaTab's own headings and tempo marks would only repeat them
@@ -600,14 +665,14 @@ window.openSong = async id => {
     api.player.output.handler = {
       get backingTrackDuration() { return info.seconds * 1000; }, get playbackRate() { return P.rate; }, set playbackRate(v) {},
       get masterVolume() { return 1; }, set masterVolume(v) {},
-      seekTo(ms) { if (performance.now() - pressed < 1000 && Math.abs(ms / 1000 - P.heard()) > 0.02) { pressed = 0; if (outside(ms / 1000)) setLoop(null); seek(ms / 1000); } },
+      seekTo(ms) {},           // a click on the sheet goes to the start of its bar (the sheet's pointerdown below), not to alphaTab's note
       play() {}, pause() {},
     };
     tell();
-    if (P.on) api.play();
+    sheetGoing = false; syncSheet();
     window.sheetReady = true;
   });
-  api.postRenderFinished.on(() => { drawMarks(); shownSystem = -1; turn(true); window.drawn = (window.drawn || 0) + 1; });
+  api.postRenderFinished.on(() => { barBox = new Map(); for (const s of api.renderer.boundsLookup.staffSystems) for (const b of s.bars) barBox.set(b.index, b); drawMarks(); shownSystem = -1; turn(true); window.drawn = (window.drawn || 0) + 1; });
 
   // events
   // a part is picked by a click anywhere on its sticky note but its controls (and its unfolded details)
@@ -636,8 +701,16 @@ window.openSong = async id => {
   });
   $('play').onclick = () => P.on ? pause() : play();
   $('back').onclick = () => { const t = P.heard(), i = barAt(t); seek(barStart(t - barStart(i) < 0.4 * (P.on ? P.rate : 1) ? i - 1 : i)); };
-  $('seek').oninput = e => { const t = e.target.value / 1000 * info.seconds; if (outside(t)) setLoop(null); seek(t); };
-  $('seek').onchange = e => e.target.blur();
+  // the waveform goes to the bar start nearest the click (or the song's start); the video's own bar goes exactly where it is dragged
+  let snapped = null;
+  $('seek').oninput = e => {
+    const t = nearestBar(e.target.value / 1000 * info.seconds);
+    if (t === snapped) return;
+    snapped = t; if (outside(t)) setLoop(null); seek(t);
+  };
+  $('seek').onchange = e => { snapped = null; e.target.blur(); };
+  document.addEventListener('input', e => { if (e.target.id !== 'vscrub') return; const t = e.target.value / 1000 * info.seconds; if (outside(t)) setLoop(null); seek(t); });
+  document.addEventListener('change', e => { if (e.target.id === 'vscrub') e.target.blur(); });
   $('speed').oninput = e => { S.speed = +e.target.value; speedShown(); };
   $('speed').onchange = e => { S.speed = +e.target.value; speedShown(); Engine.speed(S.speed / 100); };
   $('moreBtn').onclick = () => { S.more = !S.more; $('foot').classList.toggle('more', S.more); $('moreBtn').setAttribute('aria-expanded', S.more); speedShown(); layout(); };
@@ -647,18 +720,32 @@ window.openSong = async id => {
   // repeat: hold the right mouse button and drag over bars
   let drag = null;
   $('sheet').addEventListener('contextmenu', e => e.preventDefault());
-  $('sheet').addEventListener('pointerdown', e => { if (e.button !== 0) return; pressed = performance.now(); const b = barUnder(e); if (S.loop && b !== null && (b < S.loop[0] || b > S.loop[1])) setLoop(null); });
+  // a click on a bar of the sheet goes to that bar's start (a click outside a repeat ends it)
+  $('sheet').addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.clientX - $('sheet').getBoundingClientRect().left > $('sheet').clientWidth) return;   // not on the scroll bar
+    const b = barUnder(e);
+    if (b === null) return;
+    if (S.loop && (b < S.loop[0] || b > S.loop[1])) setLoop(null);
+    seek(barStart(b), true);
+  });
   $('sheet').addEventListener('pointerenter', e => { overSheet = e.pointerType === 'mouse'; drawMarks(); });
   $('sheet').addEventListener('pointerleave', () => { overSheet = false; drawMarks(); });
   $('sheet').addEventListener('mousedown', e => { if (e.button !== 2) return; const b = barUnder(e); if (b === null) return; e.preventDefault(); drag = b; setLoop(b, b); });
   $('sheet').addEventListener('mousemove', e => { if (drag === null) return; const b = barUnder(e); if (b !== null && (!S.loop || S.loop[0] !== Math.min(drag, b) || S.loop[1] !== Math.max(drag, b))) setLoop(drag, b); });
   addEventListener('mouseup', () => { if (drag !== null && S.loop && P.on && (P.heard() < barStart(S.loop[0]) || P.heard() >= barEnd(S.loop[1]))) seek(barStart(S.loop[0])); drag = null; });
-  // keys: space plays, left and right move a bar, Shift+arrows widen or narrow a repeat, Escape stops repeating or closes
+  // keys: space only plays and pauses, whatever has the focus (it never presses the button or switch clicked last); left and right move a bar,
+  // Shift+arrows widen or narrow a repeat, Escape stops repeating or closes
+  const typing = el => el && (el.tagName === 'TEXTAREA' || el.isContentEditable || (el.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button'].includes(el.type)));
   addEventListener('keydown', e => {
-    if (['SELECT', 'INPUT', 'TEXTAREA'].includes(e.target.tagName) && e.code !== 'Escape' && !(e.target.type === 'range' && e.code === 'Space')) { if (e.target.type !== 'checkbox') return; }
+    if (e.code !== 'Space' || typing(e.target)) return;
+    e.preventDefault(); e.stopPropagation();
+    if (!e.repeat && !$('play').disabled) P.on ? pause() : play();
+  }, true);
+  addEventListener('keyup', e => { if (e.code === 'Space' && !typing(e.target)) { e.preventDefault(); e.stopPropagation(); } }, true);
+  addEventListener('keydown', e => {
+    if (['SELECT', 'INPUT', 'TEXTAREA'].includes(e.target.tagName) && e.code !== 'Escape') { if (e.target.type !== 'checkbox') return; }
     const i = barAt(P.heard());
-    if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); }
-    else if (e.code === 'Escape') { if (S.open || S.dl || S.song) { S.open = null; S.dl = false; S.song = false; renderNotes(); renderDl(); renderSong(); } else if (S.loop) setLoop(null); }
+    if (e.code === 'Escape') { if (S.open || S.dl || S.song) { S.open = null; S.dl = false; S.song = false; renderNotes(); renderDl(); renderSong(); } else if (S.loop) setLoop(null); }
     else if (e.shiftKey && S.loop && (e.code === 'ArrowRight' || e.code === 'ArrowLeft')) { e.preventDefault(); setLoop(S.loop[0], Math.max(S.loop[0], Math.min(info.bars.length - 1, S.loop[1] + (e.code === 'ArrowRight' ? 1 : -1)))); }
     else if ((e.code === 'ArrowRight' || e.code === 'ArrowLeft') && e.target.tagName !== 'BUTTON') { e.preventDefault(); seek(barStart(i + (e.code === 'ArrowRight' ? 1 : -1))); }
   });
@@ -666,14 +753,15 @@ window.openSong = async id => {
   addEventListener('resize', () => { layout(); drawBrook(); if (Math.abs(innerWidth - width) > 40) { width = innerWidth; renderNotes(); renderArt(); renderHead(); rerender(); } });
 
   renderArt(); renderNotes(); renderHead(); renderChip(); speedShown(); layout();
+  new ResizeObserver(() => placeBrook()).observe($('art'));      // the video's size is known only once it has loaded
   changedPart();
   $('play').disabled = false;
   if (resume && resume.id === id) seek(resume.t);
   pollState();
   // the screen follows the sound
   let ticks = 0;
-  setInterval(() => { tell(); footer(); turn(); Engine.follow($('video')); }, 40);
-  const frame = () => { if (P.on || ++ticks % 15 === 0) drawBrook(); requestAnimationFrame(frame); };
+  setInterval(() => { syncSheet(); tell(); footer(); turn(); Engine.follow($('video')); }, 40);
+  const frame = () => { if (P.on || ++ticks % 15 === 0) drawBrook(); restCursor(); requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
   window.ready = true;
 };

@@ -36,11 +36,13 @@ Clicking a book zooms into it and unfolds it onto the sheet; the bin on a book (
 (GAME; a last resort, one line only; a spare lead on "likely bad split" songs; none when no backing was heard), which then is a choice above the vocal sheet. These also run one at a time, and the song stays playable meanwhile.
 
 **A song's practice screen.** A sticky note per part (vocals, drums, bass, guitar, piano, others), each with volume, solo and mute; the vocals' note holds lead and backing. The picked part's sheet follows the sound
-(click a note to go there), with Tab / Notes / Both, size and bars per line; its notes go by in the stream below the notes. Speed 40-100%, count-in, click, standard tuning (song menu, for songs 5 cents or more off),
+(click a bar to go to its start), with Tab / Notes / Both, size and bars per line; its notes go by in the stream below the notes (in the bottom bar when the window leaves too little room there). Speed 40-100%, count-in, click, standard tuning (song menu, for songs 5 cents or more off),
 repeating bars (hold the right mouse button and drag over them; a click outside them, on the sheet or the waveform, ends it, as do Escape and "Stop repeating"; Shift+arrows widen it), and downloads of sound, MIDI and sheets (PDF made when asked for). The flags show as warnings and plain pages.
 The leftovers that fit no part (`unassigned.wav`) aren't played.
 
-Keys: space plays, left and right go a bar back or on.
+Clicking the waveform goes to the nearest bar's start; the bar along the bottom of the video goes exactly where it is dragged.
+
+Keys: space plays and pauses (and does nothing else), left and right go a bar back or on.
 
 ## Only songs you own
 
@@ -58,7 +60,7 @@ The app runs these same steps; from the command line they also work on their own
 .venv/Scripts/python run.py results/<folder> --stems aux           # the same song from stem aux (below) -> midi/stem_aux/
 ```
 
-Steps: `separate`, `aux`, `tempo`, `drums`, `flags`, `bass`, `piano`, `guitar`, `vocals`, `spare`, `other`, `score` (`aux` and `spare` only when asked for). A 5-minute song takes about 8 minutes on an RTX 3060 Laptop, with no other program using the GPU; the vocals are about 4 of those, and more when a song mixes rap and singing.
+Steps: `separate`, `aux`, `tempo`, `drums`, `flags`, `bass`, `piano`, `guitar`, `vocals`, `spare`, `other`, `score`, `lyrics` (`aux`, `spare` and `lyrics` only when asked for). A 5-minute song takes about 8 minutes on an RTX 3060 Laptop, with no other program using the GPU; the vocals are about 4 of those, and more when a song mixes rap and singing.
 
 Other formats are converted to `songs/<song>.wav`, a `.wav` at another rate than 44.1 kHz to `songs/<song>_44100.wav`. If that file is already there, it is used as it is: give a different song a different name.
 `--out NAME` writes the MIDI to `midi/NAME/` instead, to try something beside the real files.
@@ -77,6 +79,7 @@ Other formats are converted to `songs/<song>.wav`, a `.wav` at another rate than
 | Piano, guitar | `midi/piano_muscriptor_clean.mid`, `midi/guitar_muscriptor_clean.mid`; `..._labels.mid` = one track per kind of instrument |
 | Other | `midi/other_dettato.mid`, one track per instrument |
 | Vocals | `midi/vocals/vocals_lead.mid`, `vocals_backing.mid` |
+| Lyrics, when asked for | `lyrics/lyrics.json`: every line, word and syllable with its time (below) |
 | Sheet music | `midi/score/<part>.musicxml`: drums, bass and guitar (with tab), piano, one per instrument in `other`, lead and backing vocals, and a chord chart to strum (`chords`). Opens in MuseScore and other notation programs |
 
 ### In the DAW
@@ -113,6 +116,19 @@ Not made unless you ask: `run.py results/<folder> --steps spare` (about 20-85 s 
 
 - `midi/vocals/vocals_backing_aux_game_medium.mid` is **a last resort, only for when a lot of the backing vocals are missing** from `vocals_backing.mid`. (An empty backing can be right: ad-libs get no notes.) It writes **a single line only**, so no harmonies, and it isn't filtered: ad-libs get notes too.
 - On "likely bad split" songs it is `midi/vocals/vocals_lead_aux_game_medium.mid` instead, for when the lead is wrong.
+
+### Lyrics
+
+Not made unless you ask, from lyrics you give or by transcribing the vocals:
+
+```sh
+.venv/Scripts/python run.py results/<folder> --steps lyrics --lyrics lyrics.txt     # your lyrics, one sung line per line
+.venv/Scripts/python run.py results/<folder> --steps lyrics --lyrics transcribe     # Qwen3-ASR writes them first
+```
+
+Echora Kara times every line, word and syllable on the vocal stem (about 30 s; transcribing first adds 15-60 s), in the song's language, identified from the lyrics (English, German, French, Spanish, Japanese, Korean or Chinese; a song mixing two takes the one with most of the words). The result is `lyrics/lyrics.json`, one per song (`--stems aux` times it on stem aux's vocals).
+Lines in parentheses are taken as backing vocals, and so are words in parentheses inside a line. Before timing, the text is tidied: anything in square or curly brackets ("[Chorus]"), lines that only name a section or a singer ("Verse 2:", "Kokayi:"), repeat marks ("x2", "Repeat chorus"), credits ("Lyrics by ...", "作词 : ...", web addresses) and lines without letters ("♪") are removed. A repeat can't be timed unless it is written out.
+The setup doesn't install this step yet: it needs `.venv-lyrics`, `.venv-echora`, `third_party/echora-kara` and the three models in `models/lyrics/`.
 
 ### Stem default (Theta) or stem aux (Omega)?
 

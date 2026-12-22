@@ -34,3 +34,4 @@ praat-parselmouth==0.4.7
 # the app (Notebrook); yt-dlp, which takes a song from a video link, is not here: install.py keeps it at its newest, because the sites it reads change
 fastapi
 uvicorn
+mutagen                        # lyrics stored in a song file's tags (timed MP3 lyrics)

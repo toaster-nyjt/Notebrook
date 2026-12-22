@@ -30,6 +30,7 @@ all MIDI + the mix ─> score: song map ─> a MusicXML file per part
 | 7 Other | `pipeline.other <song>` (`--redo`) | `other.py`, `other_dettato.py` |
 | 8 Sheet music | `pipeline.score <song>` (`--parts`, `--redo`) | `score/` |
 | 8b PDF (optional) | `pipeline.score.pdf <song>` (`--parts`, `--paper`) | `score/pdf.py` |
+| 9 Lyrics (optional) | `pipeline.lyrics <song> --text <file>` or `--transcribe` (`--source`, `--stems`, `--out`) | `lyrics/` |
 
 `<song>` is a results folder or a song name. Steps 4-8, and `run.py`, take `--stems aux` (read from stem aux, write to `midi/stem_aux/`) and `--out NAME` (write to `midi/NAME/`, to try a change). Shared parts:
 `song.py` (folders and stem files), `config.py` (`config.yaml`: models, downloads, checksums), `notes.py`, `tuning.py`, `muscriptor_run.py`, `silence_gate.py`, `timing_check.py`.
@@ -247,6 +248,33 @@ together (any note, if that is under a quarter of the places), on eighths; a six
 **The file** (`musicxml.py`): MusicXML 4.0, one part per file; notes and tab are two staves. The main voice is always written, also in bars where only held notes sound: alphaTab loses ties otherwise.
 
 **PDF** (`pdf.py`), only when asked for: alphaTab draws the part in an invisible Edge or Chrome window, which prints it: vector graphics, A4 or letter, a system never split over two pages.
+
+## 9. Lyrics
+
+Only when asked for, from a text (the file's tags, LRCLIB or pasted: `--source`) or by Auto transcribe. One per song, not per stem set: timed on the vocal stem of the stem set given (the one in use), kept when the other is used. A song whose vocal stem is "no instrument" has none.
+
+1. **Auto transcribe** (`transcribe.py`, in `.venv-lyrics`): Qwen3-ASR-1.7B on the vocal stem at 16 kHz, cut by RMS-VAD into pieces of up to 30 s (onset and offset 0.1 of the loudest RMS, 1 s of silence ends a piece, 0.2 s padding); qwen-asr's own settings, no language given. Each piece's text is split into lines at its sentence ends.
+2. **Tidying** (`tidy.py`), the same for every source:
+
+| Removed | Why |
+|---|---|
+| anything in `[ ]` or `{ }`, whole lines and inside a line (labels, LRC time marks), and `<mm:ss.xx>` word marks | Echora Kara reads `[ ]` and `{ }` as its reading annotations and refuses the whole song on anything else |
+| a line that is only a section name (Chorus, Verse, Hook, Bridge, Intro, Outro, Refrain, Pre-chorus, Interlude, Instrumental, Break, Solo; with a number, colon, brackets or stars), or a section name and a singer | it would be timed as sung words |
+| a line that is only a name and a colon (up to four capitalised words) | the same; a name in front of sung words stays |
+| repeat marks after a space or bracket, or alone (`x2`, `(x2)`, `×3`, `2x`), and `Repeat` / `Repeat chorus` lines | the same; nothing is expanded |
+| lines without a letter or a digit | Echora Kara refuses a line of symbols |
+| credits: "<credit word> by ..." (lrc, lyrics, words, music, written, composed, arranged, produced, synced, timed, transcribed, translated, subtitles, edited, mixed, mastered), "<credit word>: <a name>", Chinese, Japanese and Korean credits (作词, 作曲, 작사 ... with a colon), lines with a web address, "N Contributors" | they aren't sung |
+
+   HTML codes are decoded, `´` and `` ` `` between letters become `'`, line ends, tabs and spaces are tidied. Parentheses, numbers, capitals, `&` and censored words stay. Blank lines become verse breaks (they change no time). On 682 LRCLIB lyrics this removed only `♪` lines (20) and a contributor's credit ("lrc by ...", 8), and fixed 2 apostrophes.
+3. **Language** (`language.py`, in `.venv-echora`): Echora Kara's own rule on the lyrics (fastText lid.176; lines of two words or more vote with their letters when it is 50% sure; the sure lines must hold 60% of the letters, one language 60% of the sure ones), among en, de, fr, es, ja, ko, zh (its model card's). A song that misses the rule (vocables, two languages) takes the language with the most sure letters if it is one of those; else none. Echora Kara still decides each line's language itself, the song's is the default: in any song a clearly English line is read as English. With no language, Latin words are matched by their letters instead of their sound (on 13 test songs 98.2% of words within 300 ms instead of 98.7%).
+4. **Timing** (in `.venv-echora`): Echora Kara 700M-MuQ with MuQ-large-msd-iter, the whole song on the vocal stem, in that language. Settings (its model card's): label rules v3-sung, `--min_token_ms 100 --min_letter_ms 40 --duration_pace_ratio 0.9 --vocal_activity_weight 2.0`, exact frame clock, blank-free tokens, no head, tail or offset correction; text bonus 0.4, in-line gap cost 0.2. Lines all in parentheses are decoded as backing on their own head, words in parentheses inside a line too. About 30 s per song.
+5. **Words**: Echora Kara times syllables; each word of a line takes the syllables that spell its letters, in order. A word without letters (`&`, `****`) gets no time of its own.
+
+| File in `lyrics/` | What |
+|---|---|
+| `lyrics.json` | `source`, `stems`, `language`, `language_how` (identified, leading, none), `lines`: text, start, end (seconds from the song's start), `backing`, `verse` (starts a verse), `words`: text, start, end, `backing`, `syllables` (text, start, end) |
+| `lyrics_log.json` | what the tidying removed or changed, the language's shares, Echora Kara's score, words without a time, seconds |
+| `raw/` | the text as given (`given.txt`), Qwen3-ASR's pieces (`transcript.json`), Echora Kara's input and output (`echora/`: `i.txt`, `o.alignment.json`, `o.ass`, `o_ruby.lrc`, `run.log`) |
 
 ## Files a song ends up with
 

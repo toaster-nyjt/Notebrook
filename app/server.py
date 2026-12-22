@@ -25,6 +25,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app import fetch, library
+from app import lyrics as finder
 from app.facts import PARTS, Facts
 from pipeline.song import THIRD_PARTY, Song
 
@@ -258,6 +259,85 @@ def make() -> FastAPI:
         if s is None:
             raise HTTPException(404)
         return JSONResponse(s)
+
+    # -- lyrics: finding them (app/lyrics.py) and timing them (the lyrics step) -------------------------------------------------------------------------------------
+    def lyric_song(sid: str):
+        """(the song's mix, its own file if the app has it, what the site said if it came from a video link)."""
+        v = view(sid)
+        m = library.meta(v.song.folder)
+        file = library.SONGS / m["source"] if m.get("source") and (library.SONGS / m["source"]).exists() else v.video
+        site = (library.SONGS / f"{m['source']}.json").exists() if m.get("source") else False
+        return v, v.song.mix, file, (v.details.get("raw") if site else None)
+
+    def online(call):
+        try:
+            return call()
+        except finder.AcoustIDError as e:
+            raise HTTPException(429 if e.code == 14 else 502, {"acoustid": str(e), "code": e.code})
+        except OSError as e:                                   # no connection, or the site is down
+            raise HTTPException(502, {"offline": str(e)})
+
+    def start_lyrics(folder, source, text=None, entry=None):
+        try:
+            return JSONResponse({"id": lib.lyrics(folder, source, text, entry)})
+        except library.Busy as e:
+            raise HTTPException(409, {"busy": str(e)})
+
+    @app.get("/api/acoustid")
+    def acoustid():
+        """connected, declined (Search manually was chosen: not offered again), or ask."""
+        return JSONResponse({"state": finder.acoustid_state()})
+
+    @app.post("/api/acoustid/link")
+    def acoustid_link():
+        """AcoustID's sign-in link for this person: {url, code, expires}; then GET it every few seconds until approved."""
+        return JSONResponse(online(finder.link_start))
+
+    @app.get("/api/acoustid/link")
+    def acoustid_link_state():
+        return JSONResponse({"state": online(finder.link_status)})
+
+    @app.post("/api/acoustid/decline")
+    def acoustid_decline():
+        finder.decline()
+        return JSONResponse({"state": "declined"})
+
+    @app.post("/api/s/{sid}/lyrics/find")
+    def lyrics_find(sid: str):
+        """Find lyrics: the next page (app/lyrics.py, find). The file's own lyrics are timed at once."""
+        v, mix, file, video = lyric_song(sid)
+        out = online(lambda: finder.find(mix, file, video))
+        if out["page"] == "tags":
+            job = start_lyrics(v.song.folder, "tags", out["text"])
+            return JSONResponse({"page": "tags", **json.loads(job.body)})
+        return JSONResponse(out)
+
+    @app.get("/api/s/{sid}/lyrics/search")
+    def lyrics_search(sid: str, title: str, artist: str = ""):
+        """The results page for a title and artist (typed, or changed in its search bar)."""
+        _, mix, _, _ = lyric_song(sid)
+        _, _, a, e = finder.sound(mix)
+        return JSONResponse(online(lambda: finder.results(title, artist, e - a)))
+
+    @app.post("/api/s/{sid}/lyrics/make")
+    async def lyrics_make(sid: str, request: Request, entry: int | None = None, transcribe: bool = False):
+        """Times lyrics: an LRCLIB entry (entry=), Auto transcribe (transcribe=true), or pasted lyrics (the body: {"text": ...})."""
+        v = view(sid)
+        if entry:
+            return start_lyrics(v.song.folder, "lrclib", online(lambda: finder.entry_text(entry)), entry)
+        if transcribe:
+            return start_lyrics(v.song.folder, "transcribed")
+        text = (await request.json()).get("text", "")
+        if not text.strip():
+            raise HTTPException(400, "no lyrics given")
+        return start_lyrics(v.song.folder, "pasted", text)
+
+    @app.get("/api/s/{sid}/lyrics")
+    def lyrics_file(sid: str):
+        f = view(sid).song.folder / "lyrics" / "lyrics.json"
+        if not f.exists():
+            raise HTTPException(404)
+        return FileResponse(f, media_type="application/json")
 
     # -- one finished song ------------------------------------------------------------------------------------------------------------------------------------------
     @app.get("/api/s/{sid}/song")

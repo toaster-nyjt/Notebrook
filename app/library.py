@@ -5,7 +5,6 @@ A song is a results folder. The app keeps a little about it in <folder>/notebroo
 which is moved into the folder (video.<ext>) once the run is done. A folder whose run was started again from the file is marked "replaced" and no longer listed.
 """
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -16,15 +15,17 @@ from pathlib import Path
 
 import psutil
 
+from app import titles
 from pipeline.song import RESULTS, ROOT, song_name
 
 SONGS = ROOT / "songs"
 VIDEO = (".mp4", ".m4v", ".webm", ".mov", ".mkv", ".avi")
 AUDIO = (".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wma", ".aif", ".aiff")
 # rough seconds of each step, from real runs of two songs (the vocals counted after the split), for the share of the waiting shown
-WEIGHT = {"separate": 120, "aux": 60, "tempo": 26, "drums": 22, "flags": 3, "vocals": 75, "spare": 50, "other": 45, "score": 27}
+WEIGHT = {"separate": 120, "aux": 60, "tempo": 26, "drums": 22, "flags": 3, "vocals": 75, "spare": 50, "other": 45, "score": 27, "lyrics": 60}
 SAY = {"separate": "Taking the song apart", "aux": "Taking the song apart", "tempo": "Finding the beat", "drums": "Writing the drums", "flags": "Writing the drums",
-       "vocals": "Writing the vocals", "spare": "Writing the vocals", "other": "Writing everything else", "score": "Drawing the sheets"}
+       "vocals": "Writing the vocals", "spare": "Writing the vocals", "other": "Writing everything else", "score": "Drawing the sheets",
+       "lyrics": "Timing the lyrics"}
 
 
 def free_name(name: str) -> str:
@@ -65,29 +66,18 @@ def _alive(pid) -> bool:
         return False
 
 
-VIDEO_WORDS = re.compile(r"\s*[\(\[][^\)\]]*\b(official|lyric|lyrics|music video|video|audio|visuali[sz]er|hd|4k|mv)\b[^\)\]]*[\)\]]", re.IGNORECASE)
-
-
-def tidy(title: str, artist: str) -> tuple[str, str]:
-    """For showing: "Anomalie feat. Masego - Memory Leaves (Lyric Video)" by "Anomalie" -> "Memory Leaves" by "Anomalie feat. Masego". The words of a video's title
-    ("(Official Video)" and the like) go; where the part before " - " names the artist, it becomes the artist. The tags themselves are kept as they are."""
-    t = re.sub(r"\s+", " ", VIDEO_WORDS.sub("", title)).strip()
-    if " - " in t:
-        head, rest = t.split(" - ", 1)
-        if artist and artist.lower() in head.lower() or not artist:
-            return rest.strip() or t, head.strip()
-    return t, artist
-
-
 COVER = {"mjpeg": ".jpg", "png": ".png", "webp": ".webp", "bmp": ".bmp", "gif": ".gif"}
 
 
 def details(folder: Path) -> dict:
     """The song's title, artist and cover art, read once from the file it was made from and kept in notebrook.json ("cover": a picture in the folder, or None).
-    From the file's tags; for a video fetched from a link, from what the site said (yt-dlp, beside the file in songs/). Empty where nothing was found."""
+    From the file's tags; for a video fetched from a link, from what the site said (yt-dlp, beside the file in songs/). Empty where nothing was found.
+    What was read is kept as it is ("raw"); the title and artist shown are cleaned up from it each time (app/titles.py)."""
     m = meta(folder)
-    if "details" in m:
-        return m["details"]
+    if "raw" in m.get("details", {}):
+        r = m["details"]["raw"]
+        t, a = titles.shown(r["title"], r["artist"], r.get("channel", False)) if r["title"] else ("", r["artist"])
+        return {**m["details"], "title": t, "artist": a}
     source = SONGS / m["source"] if m.get("source") else None
     src = next((p for p in (video_of(folder), source) if p and p.exists()), None)
     site = _read(SONGS / f"{m['source']}.json") if m.get("source") else None
@@ -107,13 +97,11 @@ def details(folder: Path) -> dict:
                 d["cover"] = out.name
     if site:
         d["title"], d["artist"] = site.get("title") or d["title"], site.get("artist") or d["artist"]
-    if d["title"]:
-        channel = bool(site and site.get("channel"))                 # a video's uploader can be a label or a fan: the title's own "Artist - " wins then
-        t, a = tidy(d["title"], "" if channel else d["artist"])
-        d["title"], d["artist"] = t, a or d["artist"]
+    d["raw"] = {"title": d["title"], "artist": d["artist"], "channel": bool(site and site.get("channel"))}   # a video's uploader can be a label or a fan
     if src or site:                                                   # kept once something could be read; a song whose file is gone is asked again later
         set_meta(folder, details=d)
-    return d
+    t, a = titles.shown(d["title"], d["artist"], d["raw"]["channel"]) if d["title"] else ("", d["artist"])
+    return {**d, "title": t, "artist": a}
 
 
 def made(folder: Path, model: str) -> bool:
@@ -147,7 +135,10 @@ def extras(folder: Path, active: str | None = None) -> dict:
         spare = "impossible"                                     # no backing heard: nothing for the spare to hear
     else:
         spare = "failed" if failed == "spare" else "none"
+    lyr = _read(folder / "lyrics" / "lyrics.json")
+    lyrics = "making" if making == "lyrics" else "made" if lyr else "failed" if failed == "lyrics" else "none"
     return {"models": {x: model(x) for x in ("theta", "omega")}, "spare": spare, "spare_part": "lead" if bad else "backing",
+            "lyrics": lyrics, "lyrics_source": (lyr or {}).get("source"),
             "making": making, "making_percent": s["percent"] if making else None}          # not "percent": that is the song's own run, beside it in state()
 
 
@@ -272,6 +263,19 @@ class Library:
                "theta": [str(folder), "--steps", "flags,bass,piano,guitar,vocals,other,score"],             # tempo and drums are the same for both
                "spare": [str(folder), "--steps", "spare,score"] + (["--stems", "aux"] if use == "omega" else [])}[what]   # its sheet is written with the others
         return self._start({"title": song_name(folder), "file": None, "model": use, "folder": folder, "kind": what, "cmd": cmd})
+
+    def lyrics(self, folder: Path, source: str, text: str | None = None, entry: int | None = None) -> str:
+        """Times lyrics for a finished song: a text (source: tags, lrclib, pasted) or Auto transcribe (source "transcribed", no text), on the model in use's vocal stem.
+        A run like the spare: one at a time, the song stays playable."""
+        use = meta(folder).get("model", "theta")
+        what = "transcribe"
+        if text is not None:
+            what = folder / "lyrics" / "_given.txt"
+            what.parent.mkdir(exist_ok=True)
+            what.write_text(text, encoding="utf-8")
+        cmd = [str(folder), "--steps", "lyrics", "--lyrics", str(what)] + (["--lyrics-source", source] if text is not None else []) \
+            + (["--lyrics-id", str(entry)] if entry else []) + (["--stems", "aux"] if use == "omega" else [])
+        return self._start({"title": song_name(folder), "file": None, "model": use, "folder": folder, "kind": "lyrics", "cmd": cmd})
 
     def delete(self, folder: Path) -> list[str]:
         """Removes the song: its results folder, and the copy of its file the app keeps in songs/ (with the .wav run.py made from it). Not while it is being made.

@@ -4,6 +4,7 @@
     .venv/Scripts/python run.py results/<folder> --steps bass,vocals               # some steps again
     .venv/Scripts/python run.py results/<folder> --stems aux                       # the same song from stem aux -> midi/stem_aux/
     .venv/Scripts/python run.py results/<folder> --steps spare                     # only GAME's spare vocal part; never made unless asked for (or --spare)
+    .venv/Scripts/python run.py results/<folder> --steps lyrics --lyrics <file.txt | transcribe> [--lyrics-source lrclib]   # timed lyrics; never made unless asked for
 
 Every step is its own process, in this order, and can be run alone (python -m pipeline.<step>, see PIPELINE.md). Two exceptions, for speed: bass, piano and guitar are one
 process, and with a new song the vocals are split into lead and backing while tempo, drums and flags are worked out, which need little of the GPU. A step that fails is reported at the end and the
@@ -22,7 +23,8 @@ from pathlib import Path
 from pipeline.song import ROOT, STEM_SETS, Song, new_folder, song_name
 
 STEPS = {"separate": ["separate"], "aux": ["stem_aux"], "tempo": ["tempo"], "drums": ["drums"], "flags": ["flags"], "bass": ["pitched", "bass"],
-         "piano": ["pitched", "piano"], "guitar": ["pitched", "guitar"], "vocals": ["vocals"], "spare": ["vocals.game"], "other": ["other"], "score": ["score"]}
+         "piano": ["pitched", "piano"], "guitar": ["pitched", "guitar"], "vocals": ["vocals"], "spare": ["vocals.game"], "other": ["other"], "score": ["score"],
+         "lyrics": ["lyrics"]}
 NEEDED = ("separate", "aux", "tempo", "drums")
 PITCHED = ("bass", "piano", "guitar")
 BESIDE_SPLIT = ("tempo", "drums", "flags")
@@ -100,6 +102,9 @@ def main() -> int:
     ap.add_argument("--bpm", type=float, help="the song's real tempo, set after the drums")
     ap.add_argument("--spare", action="store_true", help="also write GAME's spare vocal part (takes longer): a last resort when a lot of the backing is missing, single line only")
     ap.add_argument("--steps", help="only these, comma-separated: " + ", ".join(STEPS))
+    ap.add_argument("--lyrics", help="with --steps lyrics: the lyrics as a text file, or 'transcribe' (Auto transcribe)")
+    ap.add_argument("--lyrics-source", choices=("tags", "lrclib", "pasted"), default="pasted", help="where the --lyrics file came from")
+    ap.add_argument("--lyrics-id", type=int, help="the LRCLIB entry the --lyrics file came from")
     args = ap.parse_args()
     source = Path(args.song)
     if source.is_file():
@@ -119,10 +124,14 @@ def main() -> int:
         if set(wanted) - set(STEPS) or ("separate" in wanted and not source.is_file()):
             ap.error("--steps: " + ", ".join(STEPS) + "; separate needs an audio file")
         steps = [s for s in STEPS if s in wanted]
+        if "lyrics" in steps and not args.lyrics:
+            ap.error("--steps lyrics needs --lyrics <file.txt> or --lyrics transcribe")
     elif not args.spare:
         steps.remove("spare")
     elif not source.is_file() and (Song(args.song, args.stems, args.out).out_dir / "vocals" / "vocals_lead.mid").exists():
         steps = ["spare"]                                     # a finished song: only the spare is missing
+    if "lyrics" in steps and not (args.steps and "lyrics" in args.steps.split(",")):
+        steps.remove("lyrics")                                # only when asked for, like the spare
     failed, seconds, split, began = [], {}, None, time.perf_counter()
     pitched = [s for s in steps if s in PITCHED]
 
@@ -131,8 +140,11 @@ def main() -> int:
         if step in PITCHED:
             rest = [",".join(pitched)]
         rest += [str(source.resolve()), "--folder", str(folder)] if step == "separate" else [str(folder)]
-        if step in PER_STEM_SET:
+        if step in PER_STEM_SET or step == "lyrics":
             rest += ["--stems", args.stems] + (["--out", args.out] if args.out else [])
+        if step == "lyrics":
+            rest += ["--transcribe"] if args.lyrics == "transcribe" else ["--text", str(Path(args.lyrics).resolve()), "--source", args.lyrics_source]
+            rest += ["--lrclib-id", str(args.lyrics_id)] if args.lyrics_id else []
         return [sys.executable, "-m", f"pipeline.{module}", *rest, *more]
 
     order = [s for s in steps if s not in pitched[1:]]

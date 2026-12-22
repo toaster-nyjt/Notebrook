@@ -58,14 +58,23 @@ input.ghost::-webkit-slider-thumb{width:3px;height:48px;margin:0;border-radius:2
 .small{font-size:14px;color:#3c5155}
 
 /* the desk */
-.stage{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:350px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
-@media(min-width:1360px){.stage{grid-template-columns:388px minmax(0,1fr)}}
+/* the left column grows with the window; the video fills its width, the notes keep a sticky note's width against the page, the stream takes the height that is left */
+.stage{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:clamp(350px,24vw,560px) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+@media(min-width:1360px){.stage{grid-template-columns:clamp(388px,24vw,560px) minmax(0,1fr)}}
+/* the video larger: a wider column, the video at its top, the notes still on the page */
+.stage.big{grid-template-columns:clamp(480px,40vw,1100px) minmax(0,1fr)}
 .art{grid-area:1/1/2/2;min-width:0;padding:6px 34px 8px 12px;display:flex;justify-content:center;align-items:center}
-.big .art{grid-area:1/2/2/3;padding:6px 20px 10px}
+.big .art{grid-area:1/1/2/2}
 .frame{position:relative;max-width:100%;overflow:hidden;border-radius:4px;box-shadow:0 6px 16px rgba(4,22,27,.4);background:#000}
-.frame video{display:block;width:auto;height:auto;max-width:100%;max-height:min(30vh,240px)}
-.big .frame video{max-height:min(36vh,360px)}
-.vbtns{position:absolute;right:6px;bottom:6px;display:flex;gap:6px}
+.frame video{display:block;width:auto;height:auto;max-width:100%;max-height:min(40vh,360px)}
+.big .frame video{max-height:max(160px,calc(100vh - var(--top-h,60px) - var(--foot-h,85px) - 420px))}
+.vbtns{position:absolute;right:6px;bottom:26px;display:flex;gap:6px}
+/* the video's own position bar: drag anywhere, also between bars */
+.vscrub{position:absolute;left:0;right:0;bottom:0;width:100%;height:22px;color:var(--accent);background:linear-gradient(transparent,rgba(4,22,27,.55))!important}
+input.vscrub::-webkit-slider-runnable-track{height:4px;border-radius:0;transition:height .12s}
+input.vscrub::-webkit-slider-thumb{width:14px;height:14px;margin-top:-5px;opacity:0;transition:opacity .12s}   /* centred: (track - thumb) / 2 */
+.frame:hover input.vscrub::-webkit-slider-runnable-track,input.vscrub:focus-visible::-webkit-slider-runnable-track{height:6px}
+.frame:hover input.vscrub::-webkit-slider-thumb,input.vscrub:focus-visible::-webkit-slider-thumb{opacity:1;margin-top:-4px}
 .vbtns button{width:44px;height:44px;padding:0;border:0;border-radius:8px;background:rgba(8,34,40,.86);color:#fff;display:grid;place-items:center}
 .noart{width:100%;min-height:44px;padding:0 14px;border-radius:8px;border:1px dashed #4f7f86;color:#cfe6e6;font-size:14px;display:flex;align-items:center;justify-content:center}
 .showv{width:100%;min-height:44px;padding:0 14px;border:0;border-radius:8px;background:#1a4f59;color:#fff;font-weight:600;display:flex;align-items:center;gap:10px}
@@ -73,15 +82,16 @@ input.ghost::-webkit-slider-thumb{width:3px;height:48px;margin:0;border-radius:2
 
 /* the sticky notes */
 .mix{grid-area:2/1/3/2;min-width:0;min-height:0;margin-right:-62px;padding:4px 0 8px 12px}
-.big .mix{grid-area:1/1/3/2}
-.notes{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.big .mix{grid-area:2/1/3/2}
+.notes{display:grid;grid-template-columns:minmax(0,1fr);justify-items:end;gap:6px}
 .note{position:relative;z-index:1;min-width:0;margin-right:40px;padding:0 32px 0 14px;border-radius:3px 2px 2px 18px/3px 2px 2px 6px;color:#fff;
   background:color-mix(in srgb,var(--c) 44%,#123f48);box-shadow:-2px 3px 5px rgba(4,22,27,.28);transition:margin-right .25s,background-color .25s}
 .note.blank{background:color-mix(in srgb,#e3eaea 16%,#123f48)}
 .note{cursor:pointer}
 .note:not(.on):not(.blank):hover{background:color-mix(in srgb,var(--c) 60%,#123f48)}
 .note:not(.on):active{filter:brightness(1.12)}
-.note.on{z-index:3;margin-right:0;padding-right:74px;background:var(--c);color:var(--ink);box-shadow:0 1px 2px rgba(4,22,27,.3),-5px 9px 14px rgba(4,22,27,.35)}
+.note{width:min(500px,calc(100% - 40px))}
+.note.on{z-index:3;width:min(540px,100%);margin-right:0;padding-right:74px;background:var(--c);color:var(--ink);box-shadow:0 1px 2px rgba(4,22,27,.3),-5px 9px 14px rgba(4,22,27,.35)}
 .note.on.blank{background:#e3eaea}
 .note.open{z-index:20;box-shadow:0 18px 36px rgba(4,22,27,.5)}
 .note.open:not(.up){border-radius:3px 2px 0 0}.note.open.up{border-radius:0 0 2px 18px/0 0 2px 6px}
@@ -115,15 +125,14 @@ input.ghost::-webkit-slider-thumb{width:3px;height:48px;margin:0;border-radius:2
 .note.on .sw{--off:rgba(20,38,42,.25);--onc:var(--ink);--knobOn:var(--c)}
 
 /* the stream */
-.brook{grid-area:3/1/4/2;min-width:0;padding:6px 34px 12px 0}
-.brook canvas{display:block;width:100%;height:112px;border-radius:0 10px 10px 0;background:linear-gradient(90deg,rgba(16,78,112,0) 0%,rgba(16,78,112,.6) 12%,#0d3a4e 30%,#0a2c33 52%)}
-.short .brook canvas{height:74px}
+.brook{grid-area:3/1/4/2;min-width:0;min-height:0;padding:6px 34px 12px 0;display:flex;flex-direction:column}
+.brook canvas{display:block;flex:1 1 auto;width:100%;height:auto;min-height:0;border-radius:0 10px 10px 0;background:linear-gradient(90deg,rgba(16,78,112,0) 0%,rgba(16,78,112,.6) 12%,#0d3a4e 30%,#0a2c33 52%)}
 
 /* the notebook */
 .board{grid-area:1/2/4/3;position:relative;z-index:0;border-radius:16px 0 0 16px;background:#1d7280;box-shadow:inset 0 0 0 2px rgba(255,255,255,.06),-10px 14px 28px rgba(4,22,27,.45)}
 .page{grid-area:1/2/4/3;position:relative;z-index:2;min-width:0;min-height:0;margin:12px 0 14px 26px;background:#fff;color:var(--ink);display:flex;flex-direction:column;border-radius:6px 0 0 6px;
   box-shadow:-2px 0 0 -1px #fff,-3px 0 0 -1px #a9babb,-5px 0 0 -2px #f3f7f6,-6px 0 0 -2px #a3b5b6,-8px 0 0 -3px #e9efee,-9px 0 0 -3px #9aadae,-11px 0 0 -4px #e0e8e7,-12px 0 0 -4px #90a5a6,-14px 0 0 -5px #d5dfde,-15px 0 0 -5px #839a9b,-6px 6px 12px rgba(4,22,27,.3)}
-.big .board,.big .page{grid-area:2/2/4/3}
+.big .board,.big .page{grid-area:1/2/4/3}
 .phead{flex:none;position:relative;z-index:4;padding:10px 18px 8px 48px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
 .phead h2{margin:0 0 0 -6px;padding:0 8px 0 6px;font-size:34px;line-height:1.15;font-weight:700;letter-spacing:-.025em;background:linear-gradient(transparent 56%,var(--tone) 56%,var(--tone) 92%,transparent 92%)}
 .pick{position:relative;display:flex;align-items:center}
@@ -148,9 +157,25 @@ input.ghost::-webkit-slider-thumb{width:3px;height:48px;margin:0;border-radius:2
 #at .at-surface{background:transparent!important}
 .at-cursor-bar{background:transparent}
 .at-cursor-beat{background:var(--deep);width:3px;border-radius:2px}
+/* a bar holding only a rest: alphaTab puts its cursor on the rest, drawn in the middle of the bar; the app's own cursor goes across the bar from its start instead */
+#restcur{position:absolute;left:0;top:0;z-index:2;width:3px;border-radius:2px;background:var(--deep);pointer-events:none}
+#at.restbar .at-cursor-beat{visibility:hidden}
 .at-highlight *{fill:var(--deep);stroke:var(--deep)}
 .hint{position:absolute;left:48px;bottom:14px;z-index:5;padding:6px 12px;border-radius:999px;background:rgba(20,38,42,.86);color:#fff;font-size:14px;pointer-events:none;box-shadow:0 4px 10px rgba(4,22,27,.25)}
 .loadmsg{padding:30px 0;color:#52686c}
+
+/* a wide window with the video larger: the stream beside the notes, under the video */
+@media(min-width:1700px){
+  .stage.big{grid-template-columns:minmax(0,1fr) 560px minmax(0,clamp(900px,58vw,1500px));grid-template-rows:auto minmax(0,1fr)}
+  .big .art{grid-area:1/1/2/3}.big .mix{grid-area:2/2/3/3}.big .brook{grid-area:2/1/3/2;padding:4px 14px 12px 12px}.big .brook canvas{border-radius:10px}
+  .big .board,.big .page{grid-area:1/3/3/4}
+  .big .frame video{max-height:max(160px,calc(100vh - var(--top-h,60px) - var(--foot-h,85px) - 400px))}
+}
+/* too little room under the notes (screen.js decides): a smaller stream in the bottom bar, left of the transport, from the window's edge and the bar's full height,
+   its background ending in the bar's own colour and its notes fading out before the buttons */
+body.footbrook .footer .brook{order:-3;position:relative;flex:0 0 clamp(180px,20vw,380px);align-self:stretch;margin:-12px 0 -12px -20px;padding:0}
+body.footbrook .footer .brook canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:0;background:linear-gradient(90deg,rgba(16,78,112,.55) 0%,#0d3a4e 40%,var(--foot) 100%);
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 72px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 72px),transparent)}
 
 /* bottom bar */
 .footer{flex:none;position:relative;z-index:7;padding:12px 20px;background:var(--foot);border-top:1px solid #28565f;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
@@ -264,7 +289,7 @@ body.shelf.opening .top,body.shelf.opening .mix,body.shelf.opening .art,body.she
   .vbtns .size{display:none}
   .mix{margin-right:0;padding:4px 12px 8px}
   .notes{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:6px 12px}
-  .note,.note.on{margin-right:12px;padding-right:10px}.note.on .glue{width:0}.drop,.note.on .drop{padding-right:10px}
+  .note,.note.on{width:auto;margin-right:12px;padding-right:10px}.note.on .glue{width:0}.drop,.note.on .drop{padding-right:10px}
   .board{display:none}
   .cover{position:fixed;inset:5vh 5vw;width:auto;z-index:40}.face{padding:24px}.ribbon,.spine{display:none}
   body.book .board,body.book .page{clip-path:none}body.book .note{transform:none}
