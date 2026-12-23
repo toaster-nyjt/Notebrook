@@ -160,3 +160,86 @@ tools:
     bin: bin
 game_zip: https://github.com/openvpi/GAME/releases/download/v1.0.3/GAME-1.0.3-medium-onnx.zip
 muscriptor_page: https://huggingface.co/MuScriptor/muscriptor-medium
+
+# The lyrics add-on, ticked (or not) on the setup page: about 11.6 GB. Finding a song's words, timing them to the singing (Echora Kara) and writing them down from
+# the singing (Qwen3-ASR). Its two environments are in install.py (LYRICS_ENVS). Echora Kara's code is cloned at the commit tested, never shipped (AGPL-3.0).
+# The models at the Hugging Face revisions their files were checked against. KANJIDIC2 (Japanese readings) is republished by its makers without keeping versions:
+# fetched as it is now, as Echora Kara's own script does, and only checked to be whole (sha256 null).
+lyrics:
+  driver: 580                     # the NVIDIA driver Echora Kara's PyTorch (CUDA 13) needs; with an older one the rest is set up and lyrics are left out
+  third_party:
+    echora-kara: {url: "https://github.com/hcx-labs/echora-kara", commit: 36924a823eae724acad1e23abf0957f6dc428316}
+  files:
+    models/lyrics/Qwen3-ASR-1.7B/chat_template.json:
+      sha256: 75a8cfca24f00de72d796fbfed6858fc9614ef3dabd8696684cc3bc03a9c58ff
+      url: https://huggingface.co/Qwen/Qwen3-ASR-1.7B/resolve/7278e1e70fe206f11671096ffdd38061171dd6e5/chat_template.json
+    models/lyrics/Qwen3-ASR-1.7B/config.json:
+      sha256: 2e74a751548b8ad7d7526d29365ad8144c345d8b412b1152d25dc6698452712f
+      url: https://huggingface.co/Qwen/Qwen3-ASR-1.7B/resolve/7278e1e70fe206f11671096ffdd38061171dd6e5/config.json
+    models/lyrics/Qwen3-ASR-1.7B/generation_config.json:
+      sha256: 1da527824d81e07118facff437e03f2e24a23311e3bdeb2368973fe77e5f275c
+      url: https://huggingface.co/Qwen/Qwen3-ASR-1.7B/resolve/7278e1e70fe206f11671096ffdd38061171dd6e5/generation_config.json
+    models/lyrics/Qwen3-ASR-1.7B/merges.txt:
+      sha256: 8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5
+      url: https://huggingface.co/Qwen/Qwen3-ASR-1.7B/resolve/7278e1e70fe206f11671096ffdd38061171dd6e5/merges.txt
+    models/lyrics/Qwen3-ASR-1.7B/model-00001-of-00002.safetensors:
+      sha256: a4cd1f1a04d90b757dc7f7dd26254e69a013b19e80efe590a83c6a3bde8608d6
+      url: https://huggingface.co/Qwen/Qwen3-ASR-1.7B/resolve/7278e1e70fe206f11671096ffdd38061171dd6e5/model-00001-of-00002.safetensors
+    models/lyrics/Qwen3-ASR-1.7B/model-00002-of-00002.safetensors:
+      sha256: 6e0b9d9e09e2e0238e7ef3cc8a484ab387e91b90f1900bedf88bc92d7929ccfc
+      url: https://huggingface.co/Qwen/Qwen3-ASR-1.7B/resolve/7278e1e70fe206f11671096ffdd38061171dd6e5/model-00002-of-00002.safetensors
+    models/lyrics/Qwen3-ASR-1.7B/model.safetensors.index.json:
+      sha256: f994739fe38e5210b9e3e8ce6c6307315e2ceac3cb630e7b7414d69dce520f60
+      url: https://huggingface.co/Qwen/Qwen3-ASR-1.7B/resolve/7278e1e70fe206f11671096ffdd38061171dd6e5/model.safetensors.index.json
+    models/lyrics/Qwen3-ASR-1.7B/preprocessor_config.json:
+      sha256: 45e120a4eda2c20c5d7f2ea9354e63536bf35e27aa573fb7cdf78017b378770d
+      url: https://huggingface.co/Qwen/Qwen3-ASR-1.7B/resolve/7278e1e70fe206f11671096ffdd38061171dd6e5/preprocessor_config.json
+    models/lyrics/Qwen3-ASR-1.7B/tokenizer_config.json:
+      sha256: 4942d005604266809309cabc9f4e9cb89ce855d59b14681fdc0e1cc62ea26c4c
+      url: https://huggingface.co/Qwen/Qwen3-ASR-1.7B/resolve/7278e1e70fe206f11671096ffdd38061171dd6e5/tokenizer_config.json
+    models/lyrics/Qwen3-ASR-1.7B/vocab.json:
+      sha256: ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910
+      url: https://huggingface.co/Qwen/Qwen3-ASR-1.7B/resolve/7278e1e70fe206f11671096ffdd38061171dd6e5/vocab.json
+    models/lyrics/MuQ-large-msd-iter/config.json:
+      sha256: 237335ee27d8fb951ce778701a12a79e06c51ae636dd786f97e45f51ce532543
+      url: https://huggingface.co/OpenMuQ/MuQ-large-msd-iter/resolve/0562a57814f6f8bbd9fdea0a25921a2fce1a841a/config.json
+    models/lyrics/MuQ-large-msd-iter/model.safetensors:
+      sha256: 273febab2be02872c37d2c37e48a9d6c52c1c9392f3eeeabd498efa281ccb7a6
+      url: https://huggingface.co/OpenMuQ/MuQ-large-msd-iter/resolve/0562a57814f6f8bbd9fdea0a25921a2fce1a841a/model.safetensors
+    models/lyrics/echora-kara-700m-muq/added_tokens.json:
+      sha256: ad6e3518e1ac75c1f277c3af874f8d73e62efe8bfb9ed78ff1745e6cffdd8318
+      url: https://huggingface.co/hcxlabs/echora-kara-700m-muq/resolve/7c0cda150c8be886ed5ff2f903460f112cf4c7a2/added_tokens.json
+    models/lyrics/echora-kara-700m-muq/config.json:
+      sha256: 54729e46173e7ef15663a78d8d51ff788c2d87891a2d3c75fe24519fff3ac4bf
+      url: https://huggingface.co/hcxlabs/echora-kara-700m-muq/resolve/7c0cda150c8be886ed5ff2f903460f112cf4c7a2/config.json
+    models/lyrics/echora-kara-700m-muq/model.safetensors:
+      sha256: db08612885de9fb047548f27900efc37ff7ded700c92b7ee40f0def8f4011e37
+      url: https://huggingface.co/hcxlabs/echora-kara-700m-muq/resolve/7c0cda150c8be886ed5ff2f903460f112cf4c7a2/model.safetensors
+    models/lyrics/echora-kara-700m-muq/processor_config.json:
+      sha256: 8bc3c8d6d97ea61524d5c15d8554b4baf072d2264c0bda1839bc7a822c200d66
+      url: https://huggingface.co/hcxlabs/echora-kara-700m-muq/resolve/7c0cda150c8be886ed5ff2f903460f112cf4c7a2/processor_config.json
+    models/lyrics/echora-kara-700m-muq/tokenizer_config.json:
+      sha256: 981f5a9b6fbd0103917ac64b9d6b6063835830d718fe535ddf504798925784c5
+      url: https://huggingface.co/hcxlabs/echora-kara-700m-muq/resolve/7c0cda150c8be886ed5ff2f903460f112cf4c7a2/tokenizer_config.json
+    models/lyrics/echora-kara-700m-muq/vocab.json:
+      sha256: 26dc928520b2bde28e1c9e7fd425aae6b4eb40cd992bcb0bcc16ca6fada46491
+      url: https://huggingface.co/hcxlabs/echora-kara-700m-muq/resolve/7c0cda150c8be886ed5ff2f903460f112cf4c7a2/vocab.json
+    third_party/echora-kara/resources/lid.176.ftz:
+      sha256: 8f3472cfe8738a7b6099e8e999c3cbfae0dcd15696aac7d7738a8039db603e83
+      url: https://dl.fbaipublicfiles.com/fasttext/supervised-models/lid.176.ftz
+    third_party/echora-kara/resources/nltk_data/corpora/cmudict.zip:
+      sha256: d07cca47fd72ad32ea9d8ad1219f85301eeaf4568f8b6b73747506a71fb5afd6
+      url: https://raw.githubusercontent.com/nltk/nltk_data/5f09e470fe339e1a119dd174ca284129a3c7a5bb/packages/corpora/cmudict.zip
+    third_party/echora-kara/src/echora_kara/text/dictionaries/JmdictFurigana.txt:
+      sha256: 7a9f4e1416b3b6f458f6c43a17e312ac466afb55d008f9861508eddb1d850e2e
+      url: https://github.com/Doublevil/JmdictFurigana/releases/download/2.3.1%2B2026-11-25/JmdictFurigana.txt
+    third_party/echora-kara/resources/espeak/espeak-ng.msi:
+      sha256: 7f673c709ea5dd579d3b5ebb98688cc575328a6ab7438d2bc405b88cedaeafb9
+      url: https://github.com/espeak-ng/espeak-ng/releases/download/1.52.0/espeak-ng.msi
+    third_party/echora-kara/src/echora_kara/text/dictionaries/kanjidic2.xml.gz:
+      sha256: null
+      url: https://www.edrdg.org/kanjidic/kanjidic2.xml.gz
+  fpcalc:                         # Chromaprint's fingerprinting program, for AcoustID; tools/fpcalc/fpcalc.exe
+    url: https://github.com/acoustid/chromaprint/releases/download/v1.6.2/chromaprint-fpcalc-1.6.2-windows-x86_64.zip
+    sha256: b74369726676670af3ab0eadff45f960cf969fdf4a87a971ba37eaf8d530e874
+    inside: chromaprint-fpcalc-1.6.2-windows-x86_64

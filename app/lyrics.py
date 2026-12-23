@@ -7,9 +7,10 @@
      give the title and artist. No length check of our own: the results page shows what AcoustID thought.
   3. Not identified, and the song came from a video link: the video's title and artist (what the site said), cleaned up.
   4. Not identified, from a file: the person types the title and artist ("cannot identify"; with AcoustID declined, simply "which song is it", without Auto transcribe).
-  5. LRCLIB: the title with the first artist, then both as free text, then the title alone, until one finds something. Only the title and artist are sent.
-  6. The results: entries without lyrics left out (LRCLIB marks some sung songs instrumental too), identical tidied texts merged, then the same title and artist as the
-     search first, the same title next, the rest last; the closest in length first within each.
+  5. LRCLIB (titles.queries): the title without "feat." parts with the whole artist, with the first artist, both as free text, the title alone, until one finds something.
+     Only the title and artist are sent. The search bar shows the words as given: what a person typed stays as typed.
+  6. The results: entries without lyrics left out (LRCLIB marks some sung songs instrumental too), identical tidied texts merged, then the same title ("feat." parts, capitals
+     and punctuation aside) with an artist credited in both first, the same title next, the rest last; the closest in length first within each.
 What leaves the computer: the fingerprint and the length to AcoustID, the title and artist to LRCLIB.
 """
 import json
@@ -177,23 +178,20 @@ def _get(path: str, **q) -> object:
 
 
 def plain(text: str) -> str:
-    """For comparing titles and artists: lower case, no "feat." part, letters and digits only."""
+    """For comparing titles: lower case, no "feat./ft./featuring" part, letters and digits only."""
     return re.sub(r"[\W_]+", "", titles.FEAT.sub("", text or "").lower())
 
 
 def search(title: str, artist: str, length: float | None) -> list[dict]:
     """LRCLIB's entries for a title and artist, ready for the results page (see the module's 5. and 6.)."""
-    t, a = titles.search(title, artist)
     found = []
-    for q in ([{"track_name": t, "artist_name": a}] if a else []) + [{"q": f"{a} {t}".strip()}, {"track_name": t}]:
-        if not q.get("track_name", q.get("q")):
-            continue
+    for q in titles.queries(title, artist):
         found = _get("search", **q)
         if found:
             break
         time.sleep(0.3)
-    want_t, want_a = plain(t), plain(a)
-    entries, seen = [], {}
+    want_t, want_a = plain(titles.bare_title(title)), titles.credited(artist)
+    seen = {}                                              # tidied text -> its entry: identical words are one entry
     for r in found:
         if not r.get("plainLyrics"):
             continue                                       # no lyrics: instrumental, or marked so
@@ -201,19 +199,20 @@ def search(title: str, artist: str, length: float | None) -> list[dict]:
         if not lines:
             continue
         same_t = plain(r["trackName"]) == want_t
-        artists = [plain(x) for x in re.split(r",|&|\bfeat\.?|\bft\.?|\band\b|/|\+", r.get("artistName") or "", flags=re.IGNORECASE)] + [plain(r.get("artistName"))]
-        group = 1 if same_t and want_a and want_a in artists else 2 if same_t else 3
+        group = 1 if same_t and want_a & titles.credited(r.get("artistName")) else 2 if same_t else 3
         e = {"id": r["id"], "title": r["trackName"], "artist": r["artistName"], "album": r.get("albumName"), "length": r.get("duration"), "group": group,
-             "preview": lines[:PREVIEW_LINES], "lines": len(lines), "timed": bool(r.get("syncedLyrics")), "same_as": []}
+             "preview": lines[:PREVIEW_LINES], "text": lines, "lines": len(lines), "timed": bool(r.get("syncedLyrics")), "same_as": []}
         text = "\n".join(lines)
-        if text in seen:                                   # the same words: one entry
-            seen[text]["same_as"].append(r["id"])
-            seen[text]["group"] = min(seen[text]["group"], group)
-            continue
-        seen[text] = e
-        entries.append(e)
+        far = abs((e["length"] or 1e9) - length) if length else 0
+        old = seen.get(text)
+        if old is None:
+            seen[text] = e
+        elif (group, far) < (old["group"], abs((old["length"] or 1e9) - length) if length else 0):
+            seen[text] = {**e, "same_as": old["same_as"] + [old["id"]]}           # the same words: shown as the copy that earns the place (its title, artist, number)
+        else:
+            old["same_as"].append(r["id"])
     far = lambda e: abs((e["length"] or 1e9) - length) if length else 0
-    return sorted(entries, key=lambda e: (e["group"], far(e)))
+    return sorted(seen.values(), key=lambda e: (e["group"], far(e)))
 
 
 def entry_text(entry_id: int) -> str:
@@ -256,5 +255,5 @@ def find(mix: Path, file: Path | None, video: dict | None) -> dict:
 
 
 def results(title: str, artist: str, length: float | None, acoustid: dict | None = None) -> dict:
-    t, a = titles.search(title, artist)
-    return {"page": "results", "query": {"title": t, "artist": a}, "acoustid": acoustid, "length": length, "entries": search(title, artist, length)}
+    """The results page. "query" is shown in its search bar exactly as given (typed words stay as typed); what is sent is titles.queries'."""
+    return {"page": "results", "query": {"title": title, "artist": artist}, "acoustid": acoustid, "length": length, "entries": search(title, artist, length)}

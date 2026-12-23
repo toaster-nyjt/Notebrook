@@ -1,6 +1,7 @@
 """Step 1: a song -> stems. The stereo run, DrumSep on its drum stem, the mono run P, then the stem default (rebuild.py).
 
     python -m pipeline.separate songs/<song>.wav [--folder results/<name>]
+    python -m pipeline.separate results/<folder> --again      # the two runs and the kit again, after the app removed them (run.py does it by itself)
 
 Both runs are 6stem: once on the mix, once on the mix folded to mono ((L + R) / 2 in both channels). The separation is deterministic.
 """
@@ -19,7 +20,7 @@ import torch
 
 from pipeline import rebuild
 from pipeline.separator import Separator, read
-from pipeline.song import SIX, new_folder
+from pipeline.song import SIX, STEM_SETS, Song, new_folder
 from pipeline.spectral import SR
 
 KIT_LABELS = {"hh": "hihat"}                                   # DrumSep's name -> file name
@@ -46,14 +47,19 @@ class Progress:
             pass
 
 
-def separate(song: Path, folder: Path | None = None) -> Path:
+def separate(song: Path, folder: Path | None = None, again: bool = False) -> Path:
+    """again: song is a results folder whose two runs and kit were removed (Song.passes): they are made again from its own mix, which is the input they were made
+    from, so they come out the same. The mix and the stem sets stay as they are; the stem default is rebuilt only if it isn't there."""
+    if again:
+        folder = Song(song).folder
+        song = folder / "stems" / "00_original_mix.wav"
     mix, sr = read(song)
     if sr != SR:
         raise SystemExit(f"{song.name} is {sr} Hz; the models need {SR}: ffmpeg -i <song> -ar {SR} -c:a pcm_f32le songs/{song.stem}.wav")
     mix = np.concatenate([mix, mix]) if len(mix) == 1 else mix
     folder = folder or new_folder(song)
     stems, times = folder / "stems", {}
-    (stems / "tests" / "P").mkdir(parents=True)
+    (stems / "tests" / "P").mkdir(parents=True, exist_ok=again)
     print(f"{song.name}: {mix.shape[1] / sr:.1f} s -> {folder}", flush=True)
 
     def timed(name, fn):
@@ -72,7 +78,8 @@ def separate(song: Path, folder: Path | None = None) -> Path:
     models = {n: timed(f"load {n}", lambda n=n: Separator(n)) for n in ("6stem", "drumsep")}
     six = timed("stereo run", lambda: models["6stem"](mix, lambda x: progress("stereo run", x)))
     kit = timed("drumsep", lambda: models["drumsep"](six["drums"], lambda x: progress("drumsep", x)))
-    write(stems / "00_original_mix.wav", mix)
+    if not again:
+        write(stems / "00_original_mix.wav", mix)
     write(stems / "01_6stem_vocals.wav", six["vocals"])
     write(stems / "04_6stem_drums.wav", six["drums"])
     rest = [(f"drumsep_{KIT_LABELS.get(k, k)}", x) for k, x in kit.items()] + [(f"6stem_{k}", six[k]) for k in ("bass", "guitar", "piano", "other")]
@@ -83,15 +90,17 @@ def separate(song: Path, folder: Path | None = None) -> Path:
     p = timed("mono run", lambda: models["6stem"](np.ascontiguousarray(mono, dtype=np.float32), lambda x: progress("mono run", x)))
     for k in SIX:
         write(stems / "tests" / "P" / f"{k}.wav", p[k])
-    (folder / "run_manifest.json").write_text(json.dumps({
-        "created": dt.datetime.now().isoformat(timespec="seconds"), "song": str(song.resolve()), "sample_rate": sr, "samples": mix.shape[1],
-        "gpu": torch.cuda.get_device_name(), "torch": torch.__version__, "models": {n: m.settings for n, m in models.items()}, "seconds": times}, indent=2))
+    if not again:
+        (folder / "run_manifest.json").write_text(json.dumps({
+            "created": dt.datetime.now().isoformat(timespec="seconds"), "song": str(song.resolve()), "sample_rate": sr, "samples": mix.shape[1],
+            "gpu": torch.cuda.get_device_name(), "torch": torch.__version__, "models": {n: m.settings for n, m in models.items()}, "seconds": times}, indent=2))
     for w in written:
         w.result()
     models.clear()
     torch.cuda.empty_cache()                                   # the models' memory, before the rebuild
     progress("rebuild")
-    rebuild.rebuild(folder)
+    if not again or not all((stems / "tests" / STEM_SETS["default"] / f"{k}.wav").exists() for k in SIX):
+        rebuild.rebuild(folder)
     progress("rebuild", 1.0)
     return folder
 
@@ -99,10 +108,11 @@ def separate(song: Path, folder: Path | None = None) -> Path:
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("song", type=Path)
+    ap.add_argument("song", type=Path, help="the song's .wav; with --again, its results folder")
     ap.add_argument("--folder", type=Path, help="results folder to make (default: results/<date_time_song>)")
+    ap.add_argument("--again", action="store_true", help="make the two runs and the kit again, for a song whose runs were removed to save space")
     args = ap.parse_args()
-    separate(args.song, args.folder)
+    separate(args.song, args.folder, args.again)
 
 
 if __name__ == "__main__":

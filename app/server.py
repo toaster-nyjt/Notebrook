@@ -24,9 +24,11 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from app import fetch, library
+import install
+from app import VERSION, fetch, library
 from app import lyrics as finder
 from app.facts import PARTS, Facts
+from pipeline.score import lyrics as score_lyrics
 from pipeline.song import THIRD_PARTY, Song
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -99,22 +101,23 @@ def detune(song: Song) -> float:
 def stamp(folder: Path):
     """Changes with every run in the folder (each rewrites progress.json) and with a switch of model."""
     p = folder / "progress.json"
-    return (p.stat().st_mtime if p.exists() else 0, library.meta(folder).get("model", "theta"))
+    return (p.stat().st_mtime if p.exists() else 0, library.model_of(library.meta(folder)))
 
 
 class View:
-    """One finished song, opened: its tracks, facts and files, from the stem set its model made (theta: the stem default, omega: stem aux)."""
+    """One finished song, opened: its tracks, facts and files, from the stem set its model made (river: the stem default, canal: stem aux)."""
 
     def __init__(self, folder: Path):
         m = library.meta(folder)
-        self.model = m.get("model", "theta")
+        self.model = library.model_of(m)
         self.stamp = stamp(folder)
-        self.song = Song(str(folder), "aux" if self.model == "omega" else "default")
+        self.song = Song(str(folder), "aux" if self.model == "canal" else "default")
         self.tracks = Tracks(self.song)
         self.facts = Facts(self.song, self.tracks.frames / self.tracks.rate)
         self.parts = self.facts.parts()
         self.counts = {k: {kind: len([f for f in self.facts.files(k, kind, self.parts) if kind == "sheet" or f[0].exists()]) for kind in ("sound", "midi", "sheet")} for k in PARTS}
-        self.video = library.video_of(folder)
+        self.video = library.video_of(folder)                     # the file (also for the lyrics); shown as a video only if its picture moves
+        self.moving = bool(self.video) and not library.still(folder)
         self.details = library.details(folder)
         self.pdf_lock = threading.Lock()
 
@@ -135,7 +138,7 @@ def make() -> FastAPI:
     def view(sid: str) -> View:
         """A song made with its model in use; it stays open while the song makes its other model or its spare, and is read again once that is done."""
         _, folder = lib.find(sid)
-        if not folder or not library.made(folder, library.meta(folder).get("model", "theta")):
+        if not folder or not library.made(folder, library.model_of(library.meta(folder))):
             raise HTTPException(404, "not a finished song")
         with views_lock:
             v = views.get(folder.name)
@@ -151,6 +154,10 @@ def make() -> FastAPI:
     @app.get("/song/{sid}")
     def song_page(sid: str):
         return FileResponse(STATIC / "index.html")
+
+    @app.get("/words.js")
+    def words_js():                                          # lyrics under the bars fitted to the drawn sheet; the PDFs use it too
+        return FileResponse(Path(score_lyrics.__file__).with_name("words.js"), media_type="text/javascript")
 
     # -- the library, making a song ---------------------------------------------------------------------------------------------------------------------------------
     @app.get("/api/songs")
@@ -194,9 +201,9 @@ def make() -> FastAPI:
         return JSONResponse({"busy": lib.busy()})
 
     @app.post("/api/make")
-    def make_song(file: str, model: str = "theta"):
+    def make_song(file: str, model: str = "river"):
         p = library.SONGS / Path(file).name
-        if not p.is_file() or model not in ("theta", "omega"):
+        if not p.is_file() or model not in ("river", "canal"):
             raise HTTPException(400)
         try:
             return JSONResponse({"id": lib.add(p, model)})
@@ -219,7 +226,7 @@ def make() -> FastAPI:
     def make_more(sid: str, what: str):
         """The other model or the spare, for a finished song."""
         _, folder = lib.find(sid)
-        if not folder or what not in ("theta", "omega", "spare"):
+        if not folder or what not in ("river", "canal", "spare"):
             raise HTTPException(400)
         try:
             return JSONResponse({"id": lib.make(folder, what)})
@@ -245,7 +252,7 @@ def make() -> FastAPI:
     @app.post("/api/s/{sid}/use")
     def use(sid: str, model: str):
         _, folder = lib.find(sid)
-        if not folder or model not in ("theta", "omega"):
+        if not folder or model not in ("river", "canal"):
             raise HTTPException(400)
         try:
             lib.use(folder, model)
@@ -309,7 +316,8 @@ def make() -> FastAPI:
         out = online(lambda: finder.find(mix, file, video))
         if out["page"] == "tags":
             job = start_lyrics(v.song.folder, "tags", out["text"])
-            return JSONResponse({"page": "tags", **json.loads(job.body)})
+            first = [x.strip() for x in out["text"].splitlines() if x.strip()][:3]
+            return JSONResponse({"page": "tags", "preview": first, **json.loads(job.body)})
         return JSONResponse(out)
 
     @app.get("/api/s/{sid}/lyrics/search")
@@ -322,6 +330,7 @@ def make() -> FastAPI:
     @app.post("/api/s/{sid}/lyrics/make")
     async def lyrics_make(sid: str, request: Request, entry: int | None = None, transcribe: bool = False):
         """Times lyrics: an LRCLIB entry (entry=), Auto transcribe (transcribe=true), or pasted lyrics (the body: {"text": ...})."""
+        need_addon()
         v = view(sid)
         if entry:
             return start_lyrics(v.song.folder, "lrclib", online(lambda: finder.entry_text(entry)), entry)
@@ -331,6 +340,62 @@ def make() -> FastAPI:
         if not text.strip():
             raise HTTPException(400, "no lyrics given")
         return start_lyrics(v.song.folder, "pasted", text)
+
+    @app.post("/api/s/{sid}/lyrics/retry")
+    def lyrics_retry(sid: str):
+        """"Try again" after a failed timing: the same lyrics, or Auto transcribe, again."""
+        need_addon()
+        try:
+            return JSONResponse({"id": lib.retry_lyrics(view(sid).song.folder)})
+        except library.Busy as e:
+            raise HTTPException(409, {"busy": str(e)})
+        except FileNotFoundError as e:
+            raise HTTPException(409, str(e))
+
+    @app.post("/api/s/{sid}/lyrics/forget")
+    def lyrics_forget(sid: str):
+        """"Choose other lyrics" after a failed timing: the failure is no longer shown."""
+        lib.forget_lyrics_failure(view(sid).song.folder)
+        return JSONResponse(lib.state(sid))
+
+    driver = install.driver()                                    # asked once: it doesn't change while the app runs
+
+    def addon() -> str:
+        """The lyrics add-on: ready; driver (the graphics driver is too old for it: whether chosen or not, it can't be added); missing (not chosen); next (chosen since:
+        set up at the next start)."""
+        try:
+            made = json.loads(install.STAMP.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            made = {}
+        if made.get("lyrics_ready") or ("lyrics_ready" not in made and install.lyrics_ready()):
+            return "ready"
+        if driver < install.config()["lyrics"]["driver"]:
+            return "driver"
+        return "next" if install.lyrics_chosen() else "missing"
+
+    def need_addon():
+        if addon() != "ready":
+            raise HTTPException(409, "Lyrics aren't installed")
+
+    @app.get("/api/settings")
+    def get_settings():
+        return JSONResponse({**library.settings(), "lyrics_addon": addon(), "lyrics_driver": install.config()["lyrics"]["driver"]})
+
+    @app.get("/api/about")
+    def about():
+        """The library's menu: the version, and the lyrics add-on's state."""
+        return JSONResponse({"version": VERSION, "lyrics_addon": addon(), "lyrics_driver": install.config()["lyrics"]["driver"]})
+
+    @app.post("/api/addon/lyrics")
+    def choose_lyrics():
+        """"Add lyrics" without the add-on: chosen from now on; the next start opens the setup page, which fetches it. Not with a driver too old for it."""
+        if addon() != "driver":
+            install.choose_lyrics(True)
+        return JSONResponse({"lyrics_addon": addon()})
+
+    @app.post("/api/settings")
+    async def set_settings(request: Request):
+        return JSONResponse(library.save_settings(**(await request.json())))
 
     @app.get("/api/s/{sid}/lyrics")
     def lyrics_file(sid: str):
@@ -344,7 +409,7 @@ def make() -> FastAPI:
     def about(sid: str):
         v = view(sid)
         return JSONResponse({"id": v.song.folder.name, "name": v.song.name, "title": v.details["title"] or v.song.name, "artist": v.details["artist"], "cover": bool(v.details["cover"]), "model": v.model, "rate": v.tracks.rate, "seconds": v.tracks.frames / v.tracks.rate, "cents": round(detune(v.song)),
-                             "tracks": [{"id": k, "name": n} for k, n in TRACKS], "video": bool(v.video), **v.facts.summary(), "parts": v.parts, "downloads": v.counts})
+                             "tracks": [{"id": k, "name": n} for k, n in TRACKS], "video": v.moving, **v.facts.summary(), "parts": v.parts, "downloads": v.counts})
 
     @app.get("/api/s/{sid}/notes")
     def notes(sid: str):
@@ -362,10 +427,16 @@ def make() -> FastAPI:
         return Response(view(sid).tracks.read(start, frames), media_type="application/octet-stream")
 
     @app.get("/api/s/{sid}/score/{name}")
-    def sheet(sid: str, name: str):
-        p = view(sid).facts.score / name
+    def sheet(sid: str, name: str, lyrics: bool = False):
+        """A sheet; with lyrics=true the same sheet with the song's lyrics under its bars (pipeline/score/lyrics.py), when the song has lyrics."""
+        v = view(sid)
+        p = v.facts.score / name
         if not re.fullmatch(r"[\w\-]+\.(musicxml|json)", name) or not p.is_file():
             raise HTTPException(404)
+        words = v.song.folder / "lyrics" / "lyrics.json"
+        if lyrics and name.endswith(".musicxml") and words.exists():
+            with v.pdf_lock:
+                p = score_lyrics.write(v.facts.score, words, [name.removesuffix(".musicxml")]) / name
         return FileResponse(p)
 
     @app.get("/api/s/{sid}/cover")
@@ -383,10 +454,12 @@ def make() -> FastAPI:
         return FileResponse(v.video)
 
     @app.get("/api/s/{sid}/download")
-    def download(sid: str, background: BackgroundTasks, pick: str = "", sheets: str = "pdf"):
-        """pick = part.kind,... (kind: sound, midi, sheet). One file as it is, several as one ZIP."""
+    def download(sid: str, background: BackgroundTasks, pick: str = "", sheets: str = "pdf", lyrics: bool = False):
+        """pick = part.kind,... (kind: sound, midi, sheet). One file as it is, several as one ZIP. lyrics: the sheets with the song's lyrics under their bars."""
         v = view(sid)
         facts = v.facts
+        words = v.song.folder / "lyrics" / "lyrics.json"
+        lyrics = lyrics and words.exists()
         wanted = [x.split(".") for x in pick.split(",") if x]
         if not wanted or any(len(w) != 2 or w[0] not in PARTS or w[1] not in ("sound", "midi", "sheet") for w in wanted):
             raise HTTPException(400)
@@ -394,15 +467,20 @@ def make() -> FastAPI:
         for part, kind in wanted:
             found = facts.files(part, kind, v.parts)
             if kind == "sheet":
+                folder = facts.score
+                if lyrics:
+                    with v.pdf_lock:
+                        folder = score_lyrics.write(facts.score, words, [stem for stem, _ in found])
                 if sheets == "pdf":
-                    missing = [stem for stem, _ in found if not (facts.score / f"{stem}.pdf").exists()]
+                    missing = [stem for stem, _ in found if not (folder / f"{stem}.pdf").exists()]
                     if missing:
                         from pipeline.score import pdf
                         with v.pdf_lock:
-                            failed = pdf.write(facts.score, missing)
+                            failed = pdf.write(folder, missing)
                         if failed:
                             raise HTTPException(500, "PDF failed: " + ", ".join(failed))
-                found = [(facts.score / f"{stem}.{'pdf' if sheets == 'pdf' else 'musicxml'}", f"{name}.{'pdf' if sheets == 'pdf' else 'musicxml'}") for stem, name in found]
+                ext, extra = "pdf" if sheets == "pdf" else "musicxml", ", with lyrics" if lyrics else ""
+                found = [(folder / f"{stem}.{ext}", f"{name}{extra}.{ext}") for stem, name in found]
             files += [(p, n) for p, n in found if p.exists()]
         if not files:
             raise HTTPException(404, "nothing to download")

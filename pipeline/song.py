@@ -4,7 +4,7 @@
     run_manifest.json                     models, settings and timings of the separation
     stems/00_original_mix.wav             the reference to line up against
     stems/NN_6stem_<stem>.wav             the stereo run; NN_drumsep_<piece>.wav = its drum stem split into the kit
-    stems/tests/P/<stem>.wav              the mono run
+    stems/tests/P/<stem>.wav              the mono run (these two runs and the kit are removed by the app once the song is made; see Song.passes)
     stems/tests/<STEM_SETS[...]>/         the stem default, or stem aux: six stems + unassigned.wav
     stems/tests/<SPLIT>/                  lead.wav, backing.wav, split.json; with --out or stem aux a second folder, ending in _<out>
     midi/                                 tempo, flags, MIDI and logs
@@ -25,6 +25,7 @@ SIX = ("vocals", "drums", "bass", "guitar", "piano", "other")
 KIT = ("kick", "snare", "toms", "hihat", "ride", "crash")
 STEM_SETS = {"default": "MS-chain-AB-HL16FWbGR-W3Vg4-noAp", "aux": "stem_aux"}
 SPLIT = "vocal_split_mm_aufr33+gabox2"
+GONE = "{}: the separation's runs aren't there (the app removes them once a song is made): python -m pipeline.separate --again <folder> makes them again, run.py does it by itself"
 
 
 def find(where) -> Path:
@@ -77,13 +78,32 @@ class Song:
         return real if not (self.split_dir / "split.json").exists() and (real / "split.json").exists() else self.split_dir
 
     def stereo_run(self, stem: str) -> Path:
-        return next(self.audio.glob(f"*_6stem_{stem}.wav"))
+        f = next(self.audio.glob(f"*_6stem_{stem}.wav"), None)
+        if not f:
+            raise FileNotFoundError(GONE.format(self.folder))
+        return f
 
     def mono_run(self, stem: str) -> Path:
-        return self.audio / "tests" / "P" / f"{stem}.wav"
+        f = self.audio / "tests" / "P" / f"{stem}.wav"
+        if not f.exists():
+            raise FileNotFoundError(GONE.format(self.folder))
+        return f
 
     def kit(self) -> dict:
-        return {p: f for p in KIT for f in self.audio.glob(f"*_drumsep_{p}.wav")}
+        kit = {p: f for p in KIT for f in self.audio.glob(f"*_drumsep_{p}.wav")}
+        if len(kit) < len(KIT):
+            raise FileNotFoundError(GONE.format(self.folder))
+        return kit
+
+    def passes(self) -> list[Path]:
+        """The separation's two runs and the kit, as they are on disk: only the steps up to the drums and stem aux read them. The app removes them once a song is
+        made, to save space (about 1.9 GB for a 5-minute song); run.py separates the song again when a step needs them."""
+        a = self.audio
+        return sorted([*a.glob("*_6stem_*.wav"), *a.glob("*_drumsep_*.wav"), *(a / "tests" / "P").glob("*.wav")])
+
+    def has_passes(self) -> bool:
+        a = self.audio
+        return all(any(a.glob(f"*_6stem_{s}.wav")) and (a / "tests" / "P" / f"{s}.wav").exists() for s in SIX) and all(any(a.glob(f"*_drumsep_{p}.wav")) for p in KIT)
 
     def stem(self, stem: str) -> Path:
         """The audio a stem is transcribed from. Drums: always the stereo run's, which DrumSep's kit was made from."""

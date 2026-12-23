@@ -31,15 +31,21 @@ APP, SETUP = 8770, 8769       # main() changes them with --port
 BROWSER = True
 GB = 1 << 30
 # What each part takes on the disk (measured on a full install), for the disk check; a song takes about 3 GB more.
-NEED = {"tools": 0.4, "code": 0.2, "envs": 5.5, "models": 6.1, "muscriptor": 1.2}
+NEED = {"tools": 0.4, "code": 0.2, "envs": 5.5, "models": 6.1, "muscriptor": 1.2, "lyrics": 11.6}
 SONG = 3
 DOWNLOAD_ENVS = 4.8 * GB      # what the environments download (PyTorch most of it): their bar follows the computer's received bytes against this
+# the lyrics add-on's two environments, each while it is made: PyTorch's wheel (2.75 GB for CUDA 12.8, 1.92 GB for CUDA 13.0, as download.pytorch.org gives them) and the rest
+LYRICS_ENV_DOWNLOAD = {".venv-lyrics": 3.0 * GB, ".venv-echora": 2.3 * GB}
 STEPS = [("tools", "Tools", "git and ffmpeg, if this computer has none"),
          ("code", "Code from other projects", "six projects, at the versions tested"),
          ("envs", "Python and PyTorch", "about 4.8 GB, the longest part"),
+         ("cuda", "Graphics card test", "whether PyTorch can use it"),
          ("models", "Models", "about 6 GB, then each file is checked"),
-         ("cuda", "Graphics card test", "whether PyTorch can use it")]
-NEEDS = {"code": "tools", "envs": "code", "cuda": "envs"}
+         ("lyrics", "Lyrics", "two more Pythons and their models, about 10.5 GB")]
+NEEDS = {"code": "tools", "envs": "code", "cuda": "envs", "models": "cuda", "lyrics": "cuda"}   # a step whose step here failed is skipped: no models fetched for a card PyTorch can't use
+# Checked before anything is fetched (nvidia-smi): the card's architecture, as old as the PyTorch builds still run on (both list sm_75 as their oldest: RTX 20 / GTX 16
+# series); the driver, as old as NVIDIA's minor version compatibility lets CUDA 12 programs run (525; the lyrics' CUDA 13 needs 580, config.yaml)
+MIN_COMPUTE, MIN_DRIVER = 7.5, 525
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png"}
 
 
@@ -75,9 +81,12 @@ def downloads() -> Path:
 def installed() -> bool:
     """Quick, for every start: the last full install's stamp matches the files it was made from, and the parts are there (the checksums are checked by the setup page only)."""
     try:
-        if json.loads(install.STAMP.read_text(encoding="utf-8")) != install.fingerprint():
-            return False
+        made = json.loads(install.STAMP.read_text(encoding="utf-8"))
     except (OSError, ValueError):
+        return False
+    if {k: v for k, v in made.items() if k != "lyrics_ready"} != install.fingerprint():   # also when lyrics were chosen or dropped since
+        return False
+    if made.get("lyrics_ready") and not install.lyrics_ready():
         return False
     cfg = install.config()
     install.use_tools()
@@ -121,25 +130,31 @@ class Setup:
         self.steps = {k: {"state": "waiting", "item": ""} for k, *_ in STEPS}
         self.current = STEPS[0][0]
         self.phase = "idle"          # idle, running, done (everything fetched; MuScriptor may still be missing), failed
-        self.problems, self.download, self.total, self.net = [], None, 0, None
+        self.problems, self.download, self.total, self.net, self.net_total = [], None, 0, None, DOWNLOAD_ENVS
         self.hand = {p: (p.exists() and install.sha256(p) == want) for p, want in install.by_hand().items()}
         self.seen, self.note = {}, ""
         self.app = "no"               # no, starting, up
         self.go = threading.Event()
-        self.checks = {"gpu": gpu(), "disk": disk(self.hand)}
+        self.lyrics = install.lyrics_chosen() if install.ADDONS.exists() else True     # the add-on's box: ticked for a new install
+        self.checks = {"gpu": gpu(), "disk": disk(self.hand, False), "disk_lyrics": disk(self.hand, True), "driver": install.driver()}
         threading.Thread(target=self.look, daemon=True).start()
 
     # --- the install
     def report(self, item=None, download="", total=0):
         if item is not None:
             self.steps[self.current]["item"] = item
+            if self.current == "lyrics":                      # one of its environments being made: a bar from the bytes received, as for the main ones; else none
+                self.net = psutil.net_io_counters().bytes_recv if item in LYRICS_ENV_DOWNLOAD else None
+                self.net_total = LYRICS_ENV_DOWNLOAD.get(item, DOWNLOAD_ENVS)
         if download != "":
             self.download, self.total = download, total
 
-    def run(self):
+    def run(self, lyrics: bool):
         with self.lock:
             if self.phase == "running":
                 return
+            self.lyrics = lyrics
+            install.choose_lyrics(lyrics)
             self.phase, self.problems = "running", []
             for s in self.steps.values():
                 s.update(state="waiting", item="")
@@ -150,14 +165,17 @@ class Setup:
         failed = set()
         for key, *_ in STEPS:
             self.current = key
+            if key == "lyrics" and not self.lyrics:
+                continue
             if NEEDS.get(key) in failed:
                 failed.add(key)
                 self.steps[key].update(state="skipped", item="")
                 continue
             self.steps[key]["state"] = "running"
-            self.net = psutil.net_io_counters().bytes_recv if key == "envs" else None
+            self.net, self.net_total = (psutil.net_io_counters().bytes_recv if key == "envs" else None), DOWNLOAD_ENVS
             try:
-                bad = {"tools": install.tools, "code": install.third_party, "envs": install.environments, "models": install.models, "cuda": install.cuda}[key](False)
+                bad = {"tools": install.tools, "code": install.third_party, "envs": install.environments, "models": install.models, "lyrics": install.lyrics,
+                       "cuda": install.cuda}[key](False)
             except (subprocess.CalledProcessError, OSError) as e:
                 bad = [f"{dict((k, n) for k, n, _ in STEPS)[key]} stopped with an error ({e}): the black window shows what happened"]
             hand = [str(p.relative_to(ROOT)).replace("\\", "/") for p in self.hand]
@@ -229,7 +247,7 @@ class Setup:
     def state(self) -> dict:
         envs = None
         if self.net is not None:
-            envs = min(0.99, (psutil.net_io_counters().bytes_recv - self.net) / DOWNLOAD_ENVS)
+            envs = min(0.99, (psutil.net_io_counters().bytes_recv - self.net) / self.net_total)
         part = None
         if self.download:
             try:
@@ -237,29 +255,42 @@ class Setup:
             except OSError:
                 part = {"done": 0, "total": self.total}
         return {"phase": self.phase, "checks": self.checks, "problems": self.problems, "app": self.app, "url": f"http://127.0.0.1:{APP}/", "downloads": str(downloads()),
+                "lyrics": self.lyrics, "driver_need": install.config()["lyrics"]["driver"],
                 "steps": [{"id": k, "name": n, "about": a, **self.steps[k], "part": part if self.steps[k]["state"] == "running" else None,
-                           "guess": envs if k == "envs" and self.steps[k]["state"] == "running" else None} for k, n, a in STEPS],
+                           "guess": envs if k in ("envs", "lyrics") and self.steps[k]["state"] == "running" else None} for k, n, a in STEPS if k != "lyrics" or self.lyrics],
                 "muscriptor": {"page": install.config()["muscriptor_page"], "files": [{"name": p.name, "ok": ok} for p, ok in self.hand.items()]},
                 "ready": self.phase == "done" and all(self.hand.values())}
 
 
 def gpu() -> dict:
     try:
-        out = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=20).stdout.strip()
+        out = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total,compute_cap,driver_version", "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=20).stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
         out = ""
     if not out:
         return {"ok": False, "text": "No NVIDIA graphics card was found. Notebrook needs one; if this computer has one, install its newest driver from nvidia.com and start again."}
-    name, mib = [s.strip() for s in out.splitlines()[0].split(",")]
+    name, mib, cap, version = ([s.strip() for s in out.splitlines()[0].split(",")] + ["", ""])[:4]
+    try:
+        if float(cap) < MIN_COMPUTE:
+            return {"ok": False, "text": f"{name} is too old for Notebrook: it needs an NVIDIA RTX 20 or GTX 16 series card, or newer."}
+    except ValueError:
+        pass                                                 # an old nvidia-smi can't tell: the graphics card test, after Python, still checks
+    try:
+        if int(version.split(".")[0]) < MIN_DRIVER:
+            return {"ok": False, "text": f"{name}: its driver ({version}) is too old for Notebrook. Install the newest driver from nvidia.com and start again."}
+    except ValueError:
+        pass
     gb = round(int(mib) / 1024)
     if int(mib) < 5900:
         return {"ok": True, "warn": True, "text": f"{name}, {gb} GB. Notebrook was made on 6 GB: with less, songs may take very long or fail."}
     return {"ok": True, "text": f"{name}, {gb} GB"}
 
 
-def disk(hand: dict) -> dict:
+def disk(hand: dict, lyrics: bool) -> dict:
+    """Whether the drive has room for what is missing (with the lyrics add-on, or without)."""
     cfg = install.config()
-    missing = {"tools": not all(shutil.which(n) or (install.TOOLS / n).exists() for n in cfg["tools"]),
+    missing = {"lyrics": lyrics and not install.lyrics_ready(),
+               "tools": not all(shutil.which(n) or (install.TOOLS / n).exists() for n in cfg["tools"]),
                "code": not all((ROOT / "third_party" / n).exists() for n in cfg["third_party"]),
                "envs": not all((ROOT / n / "Scripts" / "python.exe").exists() for n in install.ENVS),
                "models": not all((ROOT / n).exists() for n, f in cfg["files"].items() if f["url"] is not None),
@@ -311,9 +342,10 @@ def handler(setup: Setup):
                 return self.send(403, b"{}")
             path, _, query = self.path.partition("?")
             if path == "/api/install":
-                ok = setup.checks["gpu"]["ok"] and setup.checks["disk"]["ok"]
+                lyrics = query == "lyrics=1"
+                ok = setup.checks["gpu"]["ok"] and setup.checks["disk_lyrics" if lyrics else "disk"]["ok"]
                 if ok:
-                    setup.run()
+                    setup.run(lyrics)
                 return self.send(200 if ok else 409, b"{}")
             if path == "/api/muscriptor":
                 length = int(self.headers.get("Content-Length") or 0)

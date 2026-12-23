@@ -33,7 +33,8 @@ input.ghost::-webkit-slider-thumb{width:3px;height:48px;margin:0;border-radius:2
 .chip{min-height:40px;padding:0 12px;border:0;border-radius:8px;background:#1a4f59;color:#fff;font-size:15px;display:flex;align-items:center;gap:8px}
 .chip i{color:#9cc0c2;font-style:normal}
 .turn{transition:transform .2s}[aria-expanded=true]>.turn{transform:rotate(180deg)}
-.mark{font-size:18px;font-weight:700;letter-spacing:-.02em}
+.mark{font-size:18px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.mark svg{width:.89em;height:.9em;margin-right:.16em;vertical-align:-.1em;overflow:visible}   /* the logo: an eighth note made of the stream's note blocks, sized with the name */
 .dlbtn{min-height:44px;padding:0 14px 0 16px;border:0;border-radius:8px;background:#1d5560;color:#fff;font-weight:600;display:flex;align-items:center;gap:8px}
 .menu{color-scheme:light;position:absolute;top:48px;left:0;width:340px;max-width:calc(100vw - 40px);padding:16px;border-radius:12px;background:#fff;color:var(--ink);box-shadow:0 16px 40px rgba(6,28,33,.35);display:flex;flex-direction:column;gap:10px;font-size:15px;z-index:30}
 .menu.right{left:auto;right:0;top:52px;width:384px}
@@ -69,6 +70,11 @@ input.ghost::-webkit-slider-thumb{width:3px;height:48px;margin:0;border-radius:2
 .frame video{display:block;width:auto;height:auto;max-width:100%;max-height:min(40vh,360px)}
 .big .frame video{max-height:max(160px,calc(100vh - var(--top-h,60px) - var(--foot-h,85px) - 420px))}
 .vbtns{position:absolute;right:6px;bottom:26px;display:flex;gap:6px}
+#video{cursor:pointer}
+/* play / pause in the video's middle: shown while paused; while playing only with the mouse over the video (or the keyboard on the button) */
+.vplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:60px;height:60px;padding:0 0 0 3px;border:0;border-radius:50%;background:rgba(8,34,40,.78);color:#fff;display:grid;place-items:center;transition:opacity .15s}
+.frame.on .vplay{opacity:0;padding:0}.frame.on:hover .vplay,.frame.on .vplay:focus-visible{opacity:1}
+.vplay:hover{background:rgba(8,34,40,.92)}.frame .vplay:not(:disabled):active{transform:translate(-50%,-50%) scale(.96)}
 /* the video's own position bar: drag anywhere, also between bars */
 .vscrub{position:absolute;left:0;right:0;bottom:0;width:100%;height:22px;color:var(--accent);background:linear-gradient(transparent,rgba(4,22,27,.55))!important}
 input.vscrub::-webkit-slider-runnable-track{height:4px;border-radius:0;transition:height .12s}
@@ -198,6 +204,7 @@ body.footbrook .footer .brook canvas{position:absolute;inset:0;width:100%;height
 .loopnote button{min-height:36px;padding:0 10px;border:0;border-radius:6px;background:#1a4650;color:#fff;font-size:14px;font-weight:600}
 #msg{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:50;padding:8px 14px;border-radius:8px;background:#ffd2c4;color:var(--ink);font-weight:600}
 #msg:empty{display:none}
+#msg.good{background:#c9efd2;transition:opacity .6s}#msg.good.fade{opacity:0}   /* a reassurance, not an error */
 
 /* a book in the library (also drawn on the song's page, over its cover, at the start of the zoom) */
 .libbook{position:relative;aspect-ratio:3/4;border:0;padding:0;border-radius:12px 4px 4px 12px;background:#1d7280;color:var(--ink);text-align:left;cursor:pointer;
@@ -249,7 +256,8 @@ body.footbrook .footer .brook canvas{position:absolute;inset:0;width:100%;height
 .choice[aria-checked=true] .radio{box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 4px #fff}
 .choice b{display:block}.choice b span{font-weight:500;color:#3c5155}.choice small{display:block;font-size:14px;color:#3c5155}
 .start{margin-top:14px;width:100%;min-height:48px;border:0;border-radius:10px;background:#e8502b;color:#fff;font-size:17px;font-weight:700}
-.choices+.start{position:sticky;bottom:0;box-shadow:0 0 0 12px #fff,0 16px 0 12px #fff}   /* always in view while the choices scroll under it */
+.choices+.startbox{position:sticky;bottom:0;background:#fff;box-shadow:0 0 0 12px #fff,0 16px 0 12px #fff}   /* Start and its note always in view while the choices scroll under them */
+.startbox{margin-top:14px}.startbox .start{margin-top:0}.startbox .small{margin:8px 0 0;text-align:center}   /* the gap above stays outside, so the white edge doesn't cover the last choice */
 .start:disabled{opacity:.6;cursor:default}
 .bstep{font-size:20px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .bstep .pct{flex:none;font-variant-numeric:tabular-nums;color:#52686c}
@@ -302,3 +310,101 @@ body.shelf.opening .top,body.shelf.opening .mix,body.shelf.opening .art,body.she
   .extras{display:none}.footer.more .extras{display:contents}
 }
 @media(min-width:900px){.morebtn{display:none}}
+
+/* lyrics (lyrics.js; design: the canvas, "Lyrics on the practice screen", "Lyrics: finding them") */
+.light{min-height:44px;padding:0 16px;border:1px solid #b7c5c7;border-radius:8px;background:#fff;color:var(--ink);font-weight:700}
+.accentb{min-height:44px;padding:0 16px;border:0;border-radius:8px;background:#e8502b;color:#fff;font-weight:700}
+.dark.mini,.light.mini{min-height:40px;padding:0 12px;font-size:15px;font-weight:600}
+.lband{flex:none;position:relative;z-index:3;min-height:78px;padding:10px 22px 12px 48px;border-top:1px solid #dbe5e6;background:#fff3ef;color:var(--ink);display:flex;align-items:center;gap:16px}
+.lmsg{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px}
+.ltext{flex:1 1 280px;min-width:0}.ltext b{display:block;font-size:19px}.ltext span{display:block;font-size:15px;color:#3c5155;text-wrap:pretty}
+.lbar{margin-top:8px;max-width:380px;height:8px;border-radius:4px;background:#f3d6cd;overflow:hidden}.lbar div{height:100%;border-radius:4px;background:#e8502b;transition:width 1s}
+.lacts{display:flex;flex-wrap:wrap;gap:8px}
+.lx{flex:none;align-self:flex-start;width:44px;height:44px;margin-right:-12px;padding:0;border:0;border-radius:8px;background:transparent;color:#3c5155;display:grid;place-items:center}
+.lline{flex:1 1 auto;min-width:0;padding:0;border:0;background:transparent;color:var(--ink);text-align:left}
+.lnow{display:flex;flex-wrap:wrap;gap:0 .26em;font-size:25px;line-height:1.3;font-weight:600;letter-spacing:-.01em}
+.lnow span{padding:0 1px;color:#52686c}.lnow .sung,.lnow .now{color:var(--ink)}
+.lnow .now{background:linear-gradient(transparent 50%,#ff9f8c 50%,#ff9f8c 94%,transparent 94%)}
+.lnow .bk{font-style:italic;color:#8fa3a6}.lnow .bk.sung,.lnow .bk.now{color:#52686c}.lnext .bk{font-style:italic}   /* backing vocals: words in parentheses */
+.lnext{display:block;padding-top:2px;font-size:16px;color:#52686c}
+/* the vocals' details: one row each for the spare and the lyrics */
+.drow{display:flex;align-items:center;gap:8px;min-height:44px;padding-top:6px;border-top:1px solid rgba(20,38,42,.2)}
+.note:not(.on) .drow{border-top-color:rgba(255,255,255,.22)}
+.drow .dl{flex:0 0 86px;font-weight:700}
+.drow .dc{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.seg.mini{background:rgba(20,38,42,.12)}.seg.mini button{min-height:36px;padding:0 10px;font-size:14px}
+.qbtn{flex:none;width:34px;height:44px;padding:0;border:0;background:transparent;color:inherit;display:grid;place-items:center}
+.qbtn span{width:26px;height:26px;border-radius:50%;border:2px solid currentColor;display:grid;place-items:center;font-size:14px;font-weight:700;line-height:1}
+.qbtn[aria-expanded=true] span{background:rgba(20,38,42,.14)}
+.drop .dinfo{margin:-6px 0 0;padding-left:94px;font-size:15px}
+/* the finder: a card over the screen, centred over the notebook's page */
+.finder{position:fixed;inset:0;z-index:40;padding:76px 32px 108px calc(clamp(350px,24vw,560px) + 58px);background:rgba(4,22,27,.62);display:flex;align-items:center;justify-content:center;color-scheme:light}
+@media(min-width:1360px){.finder{padding-left:calc(clamp(388px,24vw,560px) + 58px)}}
+.fcard{width:600px;max-width:100%;max-height:100%;overflow-y:auto;padding:18px 26px 24px;border-radius:12px;background:#fff;color:var(--ink);box-shadow:0 24px 60px rgba(4,22,27,.5);display:flex;flex-direction:column;gap:14px;line-height:1.4}
+.fcard.mid{width:680px}.fcard.wide{width:900px}
+.fhead{display:flex;align-items:flex-start;gap:12px}
+.fhead h2{flex:1 1 auto;min-width:0;margin:4px 0 0;font-size:28px;line-height:1.12;letter-spacing:-.025em;text-wrap:balance}
+.fx{flex:none;width:44px;height:44px;margin-right:-10px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--ink);display:grid;place-items:center}
+.fsay{margin:0;font-size:17px;color:#3c5155;text-wrap:pretty}.fsay.small{margin-top:-6px;font-size:15px}
+.fnote{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:8px;font-size:15px;text-wrap:pretty}
+.fopts{display:flex;flex-direction:column;gap:10px}
+.fopt{display:flex;gap:14px;align-items:center;padding:14px 16px;border:2px solid #dbe5e6;border-radius:12px;background:#fff;color:var(--ink);text-align:left}
+.fopt:hover{border-color:#b7c5c7}
+.fic{flex:none;width:44px;height:44px;border-radius:50%;background:#ffe2da;color:#c33d25;display:grid;place-items:center}
+.ft{flex:1 1 auto;min-width:0}.ft b{display:block;font-size:18px}.ft span{display:block;font-size:15px;color:#3c5155;text-wrap:pretty}
+.fpic{display:block;width:100%;height:auto;border-radius:10px}
+.fpoints{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}.fpoints li{display:flex;gap:10px;align-items:flex-start}.fpoints svg{flex:none;margin-top:2px}
+.fsteps{margin:0;padding:0 0 0 22px;display:flex;flex-direction:column;gap:6px;font-size:17px}
+.fwait,.fstatus{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:8px;background:#e7eff0;font-size:15px}
+.fstatus{gap:14px;padding:14px 16px;border-radius:10px;font-size:17px}.fstatus svg{flex:none}
+.pulse{flex:none;width:10px;height:10px;border-radius:50%;background:#e8502b;box-shadow:0 0 0 4px rgba(232,80,43,.2)}
+.fheard{font-size:15px;color:#3c5155}
+.fsearch{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:8px 10px;align-items:end}
+.fsearch label,.fpaste{display:flex;flex-direction:column;gap:4px;font-size:15px;font-weight:600}
+.fsearch input{min-height:46px;padding:0 12px;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-size:17px;font-weight:500}
+.fsearch button{min-height:46px;display:flex;align-items:center;gap:8px}
+.fpaste textarea{width:100%;padding:10px 12px;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-size:16px;font-weight:400;line-height:1.45;resize:vertical}
+.fsearch input:focus-visible,.fpaste textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.fres{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:12px}
+.flist{display:flex;flex-direction:column;gap:8px}
+.fentry{padding:10px 12px;border:2px solid #dbe5e6;border-radius:10px;background:#fff;color:var(--ink);display:flex;gap:10px;align-items:flex-start;text-align:left}
+.fentry[aria-checked=true]{border-color:var(--ink);background:#f1f6f6}
+.fentry .radio{width:18px;height:18px;margin-top:2px;box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 9px #fff}
+.fentry[aria-checked=true] .radio{box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 4px #fff}
+.fentry b{display:block;font-size:17px}.fentry>span:last-child>span{display:block}.fentry small{display:block;font-size:14px;color:#52686c}
+.fall{display:flex;flex-direction:column;min-height:0;border:1px solid #dbe5e6;border-radius:10px;background:#f7faf9}
+.fallh{padding:10px 14px 6px;font-size:14px;font-weight:700;color:#3c5155}
+.fallt{height:268px;overflow-y:auto;padding:0 14px 12px;font-size:15px;line-height:1.5;white-space:pre-line}
+.facts{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-top:4px}
+.ffoot{margin:0;font-size:15px;color:#52686c;text-wrap:pretty}
+@media(max-width:899px){
+  .finder{padding:16px}.fsearch,.fres{grid-template-columns:minmax(0,1fr)}
+  .lband{padding-left:20px;padding-right:20px}
+}
+
+/* every button answers: lighter or darker under the mouse, pressed in while held; one waiting for an answer turns faint, with a small spinner */
+button{transition:background-color .15s,border-color .15s,color .15s,filter .15s,transform .08s}
+button:not(:disabled):active{transform:scale(.96)}
+.lline:active,.note button.nname:active{transform:none}
+.dark:not(:disabled):hover{background:#2a4146}
+.light:not(:disabled):hover{background:#eef4f4;border-color:#93a6a9}
+.accentb:not(:disabled):hover{background:#cf4120}
+.tog:not(:disabled):hover{background:#245a65}.tog[aria-pressed=true]:not(:disabled):hover{background:#e2f1f1}
+.seg button:not([aria-pressed=true]):hover{background:rgba(255,255,255,.65)}
+.seg.mini button:not([aria-pressed=true]):hover{background:rgba(255,255,255,.45)}
+.step button:hover{background:rgba(20,38,42,.08);border-radius:8px}
+.chip:hover,.dlbtn:hover,.morebtn:hover,.showv:hover,.loopnote button:hover{filter:brightness(1.15)}
+.play:not(:disabled):hover{filter:brightness(1.08)}.back:hover,.vbtns button:hover{background:rgba(255,255,255,.12)}
+.fopt:hover,.fentry:not([aria-checked=true]):hover{border-color:#93a6a9;background:#f7faf9}
+.fx:hover,.lx:hover{background:rgba(20,38,42,.08)}
+.model:not(:disabled):not([aria-checked=true]):hover{background:#f1f6f6}
+.qbtn:hover span{background:rgba(20,38,42,.1)}
+.lline:hover .lnow{text-decoration:underline;text-decoration-color:rgba(20,38,42,.25);text-underline-offset:5px}
+.busy{opacity:.75;cursor:progress!important}
+.busy::after{content:'';display:inline-block;width:13px;height:13px;margin-left:8px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+.fopt.busy::after{flex:none;margin:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){button{transition:none}button:not(:disabled):active{transform:none}.busy::after{animation:none;border-right-color:currentColor;opacity:.5}}
+/* lyrics being timed while earlier ones show: the words, and a small bar beside them */
+.lside{flex:none;width:220px;display:flex;flex-direction:column;gap:6px;font-size:15px}.lside .lbar{margin-top:0}
+.fheard{display:flex;align-items:center;gap:10px}.fheard svg{flex:none}

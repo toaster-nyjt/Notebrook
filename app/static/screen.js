@@ -19,7 +19,7 @@ window.P = P;
 let SID = decodeURIComponent(location.pathname.split('/')[2] || '');
 const API = () => '/api/s/' + encodeURIComponent(SID) + '/';
 
-let info, notes, api, score, timing;
+let info, notes, api, score, timing, L = null;
 const S = {
   part: 'bass', ver: {}, gver: 0, notation: 'tab', all: {}, zoom: 2, perLine: 4, speed: 100, loop: null, count: false, click: false, tune: true,
   open: null, seen: {}, song: false, dl: false, pick: null, fmt: 'pdf', busy: false, video: 'small', more: false,
@@ -105,7 +105,7 @@ function renderNotes() {
         const m = !!S.mute[v.id], so = !!S.solo[v.id], l = v.label.toLowerCase() + ' vocals';
         return `<div class="sub"><span>${esc(v.label)}${v.note ? `<small>${esc(v.note)}</small>` : ''}</span>${slider('vol:' + v.id, S.vol[v.id], 'Volume of the ' + l, quiet(v.id) ? 'quiet' : '')}${soloBtn('solo:' + v.id, so, (so ? 'Stop hearing only the ' : 'Hear only the ') + l)}${muteBtn('mute:' + v.id, m, quiet(v.id), (m ? 'Unmute the ' : 'Mute the ') + l)}<span style="flex:none;width:34px"></span></div>`;
       }).join('') : '';
-      drop = `<div class="drop"><div class="glue" aria-hidden="true"></div>${p.warns.map(w => `<div class="wbox">${FLAG('#ffd23f')}<span>${esc(w)}</span></div>`).join('')}${p.facts.map(([a, b]) => `<div class="fact"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}${subs}${checks.join('')}${p.say ? `<p>${esc(p.say)}</p>` : ''}${k === 'vocals' && !p.empty ? spareBits(false) : ''}</div>`;
+      drop = `<div class="drop"><div class="glue" aria-hidden="true"></div>${p.warns.map(w => `<div class="wbox">${FLAG('#ffd23f')}<span>${esc(w)}</span></div>`).join('')}${p.facts.map(([a, b]) => `<div class="fact"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}${subs}${checks.join('')}${p.say ? `<p>${esc(p.say)}</p>` : ''}${k === 'vocals' && !p.empty ? spareRow() + L.row() + (S.note ? `<p>${esc(S.note)}</p>` : '') : ''}</div>`;
     }
     return `<div class="note${on ? ' on' : ''}${open ? ' open' : ''}${p.empty ? ' blank' : ''}${up ? ' up' : ''}" data-pick="${k}" style="--c:${PARTS[k][0]}">
       <div class="glue" aria-hidden="true"></div>
@@ -141,7 +141,8 @@ function renderHead() {
 
 // ---- the sheet: alphaTab, moved along by the sound's clock (timing.json says when each beat of the score sounds) ---------------------------------------------
 const perLine = () => { const w = $('sheet').clientWidth; return w < 420 ? 1 : w < 760 ? Math.min(2, S.perLine) : S.perLine; };
-const hasTab = () => !!score && score.tracks[0].staves.length > 1 && score.tracks[0].staves.some(s => s.showTablature);
+// whether the sheet has a tab: from the staves it was loaded with (staves), not the ones Tab / Notes / Both are showing now, or Notes would take the buttons away
+const hasTab = () => !!score && score.tracks[0].staves.length > 1 && (staves ? staves.some(s => s[1]) : score.tracks[0].staves.some(s => s.showTablature));
 let loadedSheet = null, staves = null, loading = 0, shownSystem = -1;
 // while it plays, the page turns when the music reaches a new line: that line goes second from the top, the one before it stays in view (the first line: the top of the page)
 function turn(force) {
@@ -165,25 +166,29 @@ function notation() {
   });
   chordsOnTab(hasTab() && S.notation === 'tab');
 }
-// the chord names belong to the notes' staff: with the tab alone they are put on the tab's beats (each on the beat sounding at its place), and taken off again otherwise, or Both would show them twice
-let tabChords = null;
+// the chord names and the lyrics belong to the notes' staff: with the tab alone they are put on the tab's beats (each on the beat sounding at its place), and taken off
+// again otherwise, or Both would show them twice
+let tabChords = null, tabWords = null;
 function chordsOnTab(on) {
   const st = score.tracks[0].staves, a = st.find((x, i) => staves[i][0]), b = st.find((x, i) => staves[i][1] && !staves[i][0]);
   if (!a || !b) return;
   if (!tabChords) {
-    tabChords = [];
+    tabChords = []; tabWords = new Map();
     for (const [id, c] of a.chords) b.addChord(id, c);
     a.bars.forEach((bar, i) => {
       const beats = b.bars[i] ? b.bars[i].voices[0].beats : [];
       for (const x of bar.voices[0].beats) {
-        if (!x.chordId) continue;
+        if (!x.chordId && !x.lyrics) continue;
         let t = null;
         for (const y of beats) if (y.playbackStart <= x.playbackStart) t = y;
-        if (t && !t.chordId) tabChords.push([t, x.chordId]);
+        if (!t) continue;
+        if (x.chordId && !t.chordId) tabChords.push([t, x.chordId]);
+        if (x.lyrics) tabWords.set(t, [(tabWords.get(t) || [''])[0] + ((tabWords.get(t) || [''])[0] ? ' ' : '') + x.lyrics.join(' ')]);
       }
     });
   }
   for (const [t, id] of tabChords) t.chordId = on ? id : null;
+  for (const [t, w] of tabWords) t.lyrics = on ? w : null;
 }
 async function loadSheet() {
   const v = view();
@@ -193,12 +198,14 @@ async function loadSheet() {
     $('blank').innerHTML = `<div>${esc(v.blank[0])}</div>${v.blank[1] ? `<p>${esc(v.blank[1])}</p>` : ''}${v.id === 'backing' && (S.ext || {}).spare_part !== 'lead' ? spareBits(true) : ''}`;
     loadedSheet = null; score = null; renderHead(); drawMarks(); return;
   }
-  if (v.sheet === loadedSheet) return;
+  const words = !!(L && L.inScore()), key = v.sheet + (words ? '|lyrics' : '');
+  if (key === loadedSheet) return;
   const n = ++loading;
-  loadedSheet = v.sheet; staves = null; tabChords = null;
-  const x = await (await fetch(API() + 'score/' + encodeURIComponent(v.sheet) + '.musicxml')).arrayBuffer();
+  loadedSheet = key; staves = null; tabChords = null;
+  const x = await (await fetch(API() + 'score/' + encodeURIComponent(v.sheet) + '.musicxml' + (words ? '?lyrics=true' : ''))).arrayBuffer();
   if (n !== loading) return;
   score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(new Uint8Array(x), api.settings);
+  wordsSaved = words ? Words.save(score) : null; fitWords();
   restBars = new Set(score.masterBars.map((m, i) => i).filter(i => score.tracks[0].staves.every(st => { const v = st.bars[i] && st.bars[i].voices; return v && v[0].beats.length === 1 && v.every(x => x.beats.every(b => b.isRest)); })));
   score.applyFlatSyncPoints(timing.map(([i, p, ms]) => ({ barIndex: i, barOccurence: 0, barPosition: p, millisecondOffset: ms })));
   notation();
@@ -207,7 +214,15 @@ async function loadSheet() {
   api.updateSettings();
   api.renderScore(score, [0]);
 }
-function rerender() { if (!score) return; notation(); api.settings.display.barsPerRow = perLine(); api.settings.display.scale = ZOOMS[S.zoom]; api.updateSettings(); api.render(); }
+// the words in the score are fitted to the drawn sheet (words.js): drawn as given, hidden, then again with the bars widened and close words joined, until nothing changes
+let wordsSaved = null, wordsRounds = 0;
+function fitWords() {
+  wordsRounds = wordsSaved ? 0 : 4;
+  if (wordsSaved) Words.reset(score, wordsSaved);
+  api.settings.display.systemsLayoutMode = alphaTab.SystemsLayoutMode.Automatic;
+  $('at').style.visibility = wordsSaved ? 'hidden' : '';
+}
+function rerender() { if (!score) return; fitWords(); notation(); api.settings.display.barsPerRow = perLine(); api.settings.display.scale = ZOOMS[S.zoom]; api.updateSettings(); api.render(); }
 const tell = () => { const o = api && api.player && api.player.output; if (o && o.updatePosition) o.updatePosition(P.heard() * 1000); };
 
 // a bar holding only a rest: alphaTab draws the rest, and puts its cursor, in the middle of the bar. There the app's own cursor goes across the bar instead,
@@ -409,8 +424,12 @@ function footer() {
   drawWave();
 }
 function playing(on) {
-  $('playIcon').setAttribute('d', on ? 'M6 4h5v18H6zM15 4h5v18h-5z' : 'M7 3.5v19L22 13z');
-  $('play').setAttribute('aria-label', on ? 'Pause' : 'Play');
+  for (const [icon, btn] of [['playIcon', $('play')], ['vplayIcon', document.querySelector('[data-act="vplay"]')]]) {   // the bottom bar's button and the video's
+    if (!$(icon) || !btn) continue;
+    $(icon).setAttribute('d', on ? 'M6 4h5v18H6zM15 4h5v18h-5z' : 'M7 3.5v19L22 13z');
+    if (icon === 'vplayIcon') $('frame').classList.toggle('on', on);
+    btn.setAttribute('aria-label', on ? 'Pause' : 'Play'); if (icon === 'vplayIcon') btn.title = on ? 'Pause' : 'Play';
+  }
 }
 function play() {
   if (P.on) return;
@@ -455,12 +474,12 @@ function renderSong() {
       ${MODELS.map(([m, n, tag]) => { const st = models()[m], on = st === 'in use';
         return `<button class="model" role="radio" aria-checked="${on}" ${st === 'ready' ? `data-act="use:${m}"` : 'disabled'}><span class="radio${on || st === 'ready' ? '' : ' fade'}"></span><span class="nm${on || st === 'ready' ? '' : ' fade'}">${n} <span>${tag}</span></span><span class="st">${{ 'in use': 'In use', ready: 'Ready', making: `Being made · ${(S.ext || {}).making_percent || 0}%`, failed: 'Something went wrong', missing: 'Not made yet' }[st]}</span></button>`; }).join('')}
     </div>
-    <p>Theta keeps whole instruments in the right part, but a little sound can leak between parts. Omega separates each instrument more cleanly, but now and then puts one in the wrong part. The drums are the same in both.</p>
-    ${MODELS.filter(([m]) => ['missing', 'failed'].includes(models()[m])).map(([m, n]) => (S.ext || {}).making ? '' : `<button class="dark" style="align-self:flex-start" data-act="make:${m}">Make ${n} too (a few minutes)</button>`).join('')}
+    <p>River keeps whole instruments in the right part, but a little sound can leak between parts. Canal separates each instrument more cleanly, but now and then puts one in the wrong part. The drums are the same in both.</p>
+    ${MODELS.filter(([m]) => ['missing', 'failed'].includes(models()[m])).map(([m, n]) => (S.ext || {}).making ? '' : `<button class="dark" style="align-self:flex-start" data-act="make:${m}">Make ${n} too</button><p class="small">This could take a few minutes.</p>`).join('')}
     ${S.note ? `<p class="small">${esc(S.note)}</p>` : ''}`;
 }
-const MODELS = [['theta', 'Theta', 'recommended'], ['omega', 'Omega', '']];
-const models = () => (S.ext && S.ext.models) || { theta: info.model === 'theta' ? 'in use' : 'missing', omega: info.model === 'omega' ? 'in use' : 'missing' };
+const MODELS = [['river', 'River', 'recommended'], ['canal', 'Canal', '']];
+const models = () => (S.ext && S.ext.models) || { river: info.model === 'river' ? 'in use' : 'missing', canal: info.model === 'canal' ? 'in use' : 'missing' };
 // the spare vocal part (GAME, made only when asked for): always offered unless no backing was heard; on a bad split it stands in for the lead
 function spareBits(page) {
   const e = S.ext || {}, lead = e.spare_part === 'lead';
@@ -475,16 +494,28 @@ function spareBits(page) {
       `<button class="dark act" data-act="make:spare">Make a spare ${lead ? 'lead' : 'backing'}</button>` + note;
   }
 }
+// the vocals' details: the spare as one row, its explanation folding out from its ?
+function spareRow() {
+  const e = S.ext || {}, lead = e.spare_part === 'lead';
+  const why = lead ? 'Is the lead wrong? A spare version can stand in. It is rougher and follows one voice only.' : 'Is a lot of the backing missing? A spare version can fill it in. It is rougher and follows one voice only.';
+  const inner = { impossible: '<span>No backing was heard</span>', making: '<span>Being made, about a minute</span>', made: '<span>Ready, in the list above the sheet</span>' }[e.spare]
+    || `${e.spare === 'failed' ? '<span>Couldn’t be made</span>' : ''}<button class="dark mini" data-act="make:spare">Make a spare ${lead ? 'lead' : 'backing'}</button>`;
+  const q = e.spare !== 'impossible', label = S.spareInfo ? 'Hide what the spare is' : 'What is the spare?';
+  return `<div class="drow"><span class="dl">Spare</span><div class="dc">${inner}</div>${q ? `<button class="qbtn" data-act="spareinfo" aria-expanded="${!!S.spareInfo}" aria-label="${label}" title="${label}"><span>?</span></button>` : ''}</div>${q && S.spareInfo ? `<p class="dinfo">${esc(why)}</p>` : ''}`;
+}
 // what this song is making (its other model, its spare), asked every 2 s while something is made, every 10 s otherwise; when it is done the song's facts are read again
 let polling = null;
 async function pollState() {
   clearTimeout(polling);
   try {
     const st = await (await fetch(API() + 'state')).json(), was = S.ext && S.ext.making;
-    const changed = JSON.stringify([st.models, st.spare, st.making]) !== JSON.stringify(S.ext && [S.ext.models, S.ext.spare, S.ext.making]);
+    const lyr = x => x && JSON.stringify([x.lyrics, x.lyrics_old, x.making === 'lyrics' && x.making_percent]);
+    const changed = JSON.stringify([st.models, st.spare, st.making, st.lyrics, st.lyrics_old]) !== JSON.stringify(S.ext && [S.ext.models, S.ext.spare, S.ext.making, S.ext.lyrics, S.ext.lyrics_old]);
+    const lyrChanged = lyr(st) !== lyr(S.ext);
     S.ext = st;
-    if (was && !st.making) { S.note = ''; await refreshFacts(); }
+    if (was && !st.making) { S.note = ''; if (was === 'lyrics') await L.load(); await refreshFacts(); }
     else if (changed) { renderNotes(); if (view().blank) loadSheet(); }
+    if (lyrChanged && !(was && !st.making)) L.band();
     if (S.song) renderSong();
   } catch (e) {}
   polling = setTimeout(pollState, S.ext && S.ext.making ? 2000 : 10000);
@@ -525,15 +556,16 @@ function renderDl() {
     <span style="font-weight:700">Everything</span>${KINDS.map((x, i) => `<label><input type="checkbox" data-act="pickall:${x}" ${everyOn(x) ? 'checked' : ''} aria-label="Every part, ${['sound', 'MIDI', 'sheet'][i]}"></label>`).join('')}
     ${IDS.map(k => `<span style="font-weight:500;padding-left:12px">${esc(part(k).name)}</span>${KINDS.map((x, i) => `<label><input type="checkbox" data-act="pick:${k}:${x}" ${on(k, x) ? 'checked' : ''} ${can(k, x) ? '' : 'disabled'} aria-label="${esc(part(k).name)}, ${['sound', 'MIDI', 'sheet'][i]}"></label>`).join('')}`).join('')}</div>
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px"><span>Sheets as</span><div class="seg" role="group" aria-label="Sheet format">${[['pdf', 'PDF'], ['musicxml', 'MusicXML']].map(([id, l]) => `<button data-act="fmt:${id}" aria-pressed="${S.fmt === id}">${l}</button>`).join('')}</div></div>
+    ${(S.ext || {}).lyrics_old ? sw('dllyrics', 'With lyrics', 'The words under the bars of each sheet', !!S.dlLyrics) : ''}
     ${midi && info.check_by_ear ? `<div class="wbox" style="background:#fff1bf;color:#14262a">${FLAG('#9a6b00')}<span>The tempo in the MIDI files may be off: check it by ear.</span></div>` : ''}
-    <div class="small">All from ${info.model === 'omega' ? 'Omega' : 'Theta'}, the separation in use.</div>
+    <div class="small">All from ${info.model === 'canal' ? 'Canal' : 'River'}, the separation in use.</div>
     <button class="dark" data-act="fetch" ${files && !S.busy ? '' : 'disabled'}>${S.busy ? 'Preparing the files…' : files ? `Download ${files} file${files > 1 ? 's' : ''}` : 'Pick something above'}</button>`;
 }
 async function fetchFiles() {
   const pk = picked(), list = IDS.flatMap(k => KINDS.filter(x => pk[k] && pk[k][x] && can(k, x)).map(x => k + '.' + x));
   S.busy = true; renderDl();
   try {
-    const r = await fetch(API() + `download?pick=${list.join(',')}&sheets=${S.fmt}`);
+    const r = await fetch(API() + `download?pick=${list.join(',')}&sheets=${S.fmt}&lyrics=${!!(S.dlLyrics && (S.ext || {}).lyrics_old)}`);
     if (!r.ok) throw Error((await r.json().catch(() => ({}))).detail || r.statusText);
     const name = decodeURIComponent((/filename\*=utf-8''([^;]+)/i.exec(r.headers.get('content-disposition') || '') || /filename="?([^";]+)/i.exec(r.headers.get('content-disposition') || '') || [0, 'download'])[1]);
     const url = URL.createObjectURL(await r.blob()), a = document.createElement('a');
@@ -557,10 +589,13 @@ function renderArt() {
   if (!v) {
     a.innerHTML = `<div class="frame" id="frame"><video id="video" muted playsinline preload="auto" src="${API()}video" aria-label="The video"></video>
       <input class="vscrub" id="vscrub" type="range" min="0" max="1000" value="0" aria-label="Position in the video" style="--v:0%">
+      <button class="vplay" data-act="vplay"><svg width="26" height="26" viewBox="0 0 26 26" fill="currentColor" aria-hidden="true"><path id="vplayIcon"/></svg></button>
       <div class="vbtns"><button class="size" data-act="vsize"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="sizeIcon"/></svg></button>
       <button data-act="vhide" aria-label="Hide the video" title="Hide the video"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 10h12"/></svg></button></div></div>
       <button class="showv" data-act="vshow" hidden><svg width="20" height="18" viewBox="0 0 20 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h11v12H2zM13 8l5-3v8l-5-3"/></svg><span>Show the video</span></button>`;
     v = $('video');
+    v.onclick = () => { if (P.on) pause(); else play(); };      // a click anywhere on the picture plays or pauses, like the button in its middle
+    playing(P.on);
   }
   const big = S.video === 'big', label = big ? 'Make the video smaller' : 'Make the video larger';
   $('frame').hidden = S.video === 'hidden';
@@ -621,8 +656,12 @@ function act(el, e) {
     case 'tune': S.tune = el.checked; Engine.shift(S.tune ? -info.cents / 100 : 0); break;
     case 'vsize': S.video = S.video === 'big' ? 'small' : 'big'; renderArt(); layout(); setTimeout(() => { rerender(); drawBrook(); }, 50); break;
     case 'vhide': S.video = 'hidden'; renderArt(); break;
+    case 'vplay': if (P.on) pause(); else play(); break;
     case 'vshow': S.video = 'small'; renderArt(); break;
     case 'make': makeMore(a); break;
+    case 'spareinfo': S.spareInfo = !S.spareInfo; renderNotes(); break;
+    case 'dllyrics': S.dlLyrics = el.checked; renderDl(); break;
+    case 'lyr': if (a === 'open' && S.open) { S.open = null; renderNotes(); } L.act(a, b, el); break;
     case 'use': useModel(a); break;
   }
 }
@@ -672,7 +711,17 @@ window.openSong = async id => {
     sheetGoing = false; syncSheet();
     window.sheetReady = true;
   });
-  api.postRenderFinished.on(() => { barBox = new Map(); for (const s of api.renderer.boundsLookup.staffSystems) for (const b of s.bars) barBox.set(b.index, b); drawMarks(); shownSystem = -1; turn(true); window.drawn = (window.drawn || 0) + 1; });
+  api.postRenderFinished.on(() => {
+    if (wordsRounds < 4) {
+      wordsRounds++;
+      if (Words.fit(score, api.renderer.boundsLookup, api.settings)) {
+        api.settings.display.systemsLayoutMode = alphaTab.SystemsLayoutMode.UseModelLayout;
+        setTimeout(() => { api.updateSettings(); api.render(); });
+        return;
+      }
+    }
+    $('at').style.visibility = '';
+    barBox = new Map(); for (const s of api.renderer.boundsLookup.staffSystems) for (const b of s.bars) barBox.set(b.index, b); drawMarks(); shownSystem = -1; turn(true); window.drawn = (window.drawn || 0) + 1; });
 
   // events
   // a part is picked by a click anywhere on its sticky note but its controls (and its unfolded details)
@@ -752,6 +801,10 @@ window.openSong = async id => {
   let width = innerWidth;
   addEventListener('resize', () => { layout(); drawBrook(); if (Math.abs(innerWidth - width) > 40) { width = innerWidth; renderNotes(); renderArt(); renderHead(); rerender(); } });
 
+  S.ext = await fetch(API() + 'state').then(r => r.json()).catch(() => null);
+  L = Lyrics({ $, esc, S, P, API, info, part, barAt, barStart, seek, renderNotes, pollState, sheetChanged: () => { loadedSheet = null; loadSheet(); } });
+  await L.start();
+  window.lyricsUI = L;
   renderArt(); renderNotes(); renderHead(); renderChip(); speedShown(); layout();
   new ResizeObserver(() => placeBrook()).observe($('art'));      // the video's size is known only once it has loaded
   changedPart();
@@ -760,7 +813,7 @@ window.openSong = async id => {
   pollState();
   // the screen follows the sound
   let ticks = 0;
-  setInterval(() => { syncSheet(); tell(); footer(); turn(); Engine.follow($('video')); }, 40);
+  setInterval(() => { syncSheet(); tell(); footer(); turn(); Engine.follow($('video')); L.tick(P.heard()); }, 40);
   const frame = () => { if (P.on || ++ticks % 15 === 0) drawBrook(); restCursor(); requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
   window.ready = true;

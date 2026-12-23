@@ -30,7 +30,7 @@ all MIDI + the mix ─> score: song map ─> a MusicXML file per part
 | 7 Other | `pipeline.other <song>` (`--redo`) | `other.py`, `other_dettato.py` |
 | 8 Sheet music | `pipeline.score <song>` (`--parts`, `--redo`) | `score/` |
 | 8b PDF (optional) | `pipeline.score.pdf <song>` (`--parts`, `--paper`) | `score/pdf.py` |
-| 9 Lyrics (optional) | `pipeline.lyrics <song> --text <file>` or `--transcribe` (`--source`, `--stems`, `--out`) | `lyrics/` |
+| 9 Lyrics (optional) | `pipeline.lyrics <song> --text <file>` or `--transcribe` (`--source`, `--lrclib-id`, `--stems`, `--out`) | `lyrics/` |
 
 `<song>` is a results folder or a song name. Steps 4-8, and `run.py`, take `--stems aux` (read from stem aux, write to `midi/stem_aux/`) and `--out NAME` (write to `midi/NAME/`, to try a change). Shared parts:
 `song.py` (folders and stem files), `config.py` (`config.yaml`: models, downloads, checksums), `notes.py`, `tuning.py`, `muscriptor_run.py`, `silence_gate.py`, `timing_check.py`.
@@ -247,7 +247,10 @@ together (any note, if that is under a quarter of the places), on eighths; a six
 
 **The file** (`musicxml.py`): MusicXML 4.0, one part per file; notes and tab are two staves. The main voice is always written, also in bars where only held notes sound: alphaTab loses ties otherwise.
 
-**PDF** (`pdf.py`), only when asked for: alphaTab draws the part in an invisible Edge or Chrome window, which prints it: vector graphics, A4 or letter, a system never split over two pages.
+**With lyrics** (`lyrics.py`), only when asked for (the app's "In the score" and its downloads): a copy of a part's sheet in `score/lyrics/` with the song's words (`lyrics/lyrics.json`) as lyrics on its first voice: each word on the note or rest sounding nearest to when it is sung (`timing.json`); words on the same note share it. Which words: the backing vocals' sheets (`vocals_backing*`) get the backing words (those in parentheses), none when the lyrics have no backing; every other sheet the lead's words, and backing words only where no lead line is being sung (a backing phrase that starts outside every lead line, from its first lead word to its last). Made again when the sheet or the lyrics are newer.
+The notation program makes no room for words, so they are fitted where the sheet is drawn (`words.js`, on the screen and in the PDFs): after a first drawing it reads where each beat landed and how wide each word is, and gives each line's bars the widths their words need (the line keeps its width; a bar between 0.7 and 3 times its width; at least 8 px between two words; a word may reach into a neighbouring bar's free room, and up to 16 px past the line's ends). Words that would still touch within a bar become one phrase, on the bar's beat nearest the middle of where they stood. A line whose words still don't fit gives its last bars to the next line, as many as needed (a line holds at most as many bars as before: the app's "Bars", the PDF's own count). It draws again and repeats, up to four times, until nothing changes.
+
+**PDF** (`pdf.py`), only when asked for: alphaTab draws the part in an invisible Edge or Chrome window, which prints it: vector graphics, A4 or letter, a system never split over two pages. A sheet with lyrics has its words fitted first (`words.js`, above).
 
 ## 9. Lyrics
 
@@ -272,7 +275,7 @@ Only when asked for, from a text (the file's tags, LRCLIB or pasted: `--source`)
 
 | File in `lyrics/` | What |
 |---|---|
-| `lyrics.json` | `source`, `stems`, `language`, `language_how` (identified, leading, none), `lines`: text, start, end (seconds from the song's start), `backing`, `verse` (starts a verse), `words`: text, start, end, `backing`, `syllables` (text, start, end) |
+| `lyrics.json` | `source`, `lrclib_id` (when from LRCLIB), `stems`, `language`, `language_how` (identified, leading, none), `lines`: text, start, end (seconds from the song's start), `backing`, `verse` (starts a verse), `words`: text, start, end, `backing`, `syllables` (text, start, end) |
 | `lyrics_log.json` | what the tidying removed or changed, the language's shares, Echora Kara's score, words without a time, seconds |
 | `raw/` | the text as given (`given.txt`), Qwen3-ASR's pieces (`transcript.json`), Echora Kara's input and output (`echora/`: `i.txt`, `o.alignment.json`, `o.ass`, `o_ruby.lrc`, `run.log`) |
 
@@ -282,11 +285,11 @@ The stems and the MIDI to use: see [README.md](README.md). Everything else a ste
 
 | File | From | What |
 |---|---|---|
-| `notebrook.json`, `video.<ext>`, `cover.<ext>`, `run.log` | the app | the model chosen (theta, omega), the file the song was made from, its title, artist and cover art (read once from the file's tags, or what the site said for a link), its video; `run.py`'s output when the app started it |
+| `notebrook.json`, `video.<ext>`, `cover.<ext>`, `run.log` | the app | the model chosen (river: the stem default, canal: stem aux; songs made before 2026-12-23 say theta and omega, which the app reads the same), the file the song was made from, its title, artist and cover art (read once from the file's tags, or what the site said for a link), its video; `run.py`'s output when the app started it |
 | `progress.json` | `run.py` | the run's state (running, done, failed, stopped) and every step in order: state (waiting, running, done, failed, skipped), seconds, the stems it finishes; rewritten at each change, from the run's first second. A run killed outright can't mark itself stopped: `pid` says which process to check |
 | `separating.json` | separation | the share of the step that is done (0-1), counted in the chunks the models have finished; only there while it runs, for the app's progress bar |
 | `run_manifest.json` | separation | models, settings, times |
-| `stems/NN_6stem_*.wav`, `stems/tests/P/` | separation | the stereo run; the mono run |
+| `stems/NN_6stem_*.wav`, `stems/tests/P/` | separation | the stereo run; the mono run. With the kit (`stems/NN_drumsep_*.wav`) removed by the app once the song is made; a run that needs them (stem aux, tempo, drums, flags) first makes them again from `00_original_mix.wav` (`pipeline.separate <folder> --again`: the same files, the mix and stem sets untouched) |
 | `stems/tests/rebuild.json` | separation | what the rebuild took and flagged |
 | `stems/tests/stem_aux/` | stem aux | six stems and `unassigned.wav` |
 | `split.json`, beside the lead and backing | vocals | the backing's level against the lead. With `--stems aux` or `--out NAME` the whole split folder is a second one, ending in `_stem_aux` / `_NAME` |

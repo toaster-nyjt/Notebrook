@@ -3,7 +3,8 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
 const gb = n => (n / 2 ** 30).toFixed(1);
-const PLAIN = {'.venv': 'Notebrook’s Python', '.venv-dettato': 'a second Python, for the Others part', 'yt-dlp': 'yt-dlp, for video links', 'GAME': 'GAME, for the spare vocals'};
+const PLAIN = {'.venv': 'Notebrook’s Python', '.venv-dettato': 'a second Python, for the Others part', 'yt-dlp': 'yt-dlp, for video links', 'GAME': 'GAME, for the spare vocals',
+  '.venv-lyrics': 'a Python for writing lyrics down', '.venv-echora': 'a Python for timing lyrics', 'echora-kara': 'Echora Kara, for timing lyrics', 'espeak-ng': 'espeak-ng, for pronunciations', 'fpcalc': 'fpcalc, for AcoustID'};
 const ICON = {ok: '✓', done: '✓', bad: '×', failed: '×', warn: '!', running: '', waiting: '', skipped: ''};
 let last = null, sending = 0, started = false;
 const INTRO = [$('head').textContent, $('lead').textContent.replace(/\s+/g, ' ').trim()];
@@ -21,8 +22,15 @@ async function poll() {
 function render(s) {
   last = s;
   if (s.app === 'up') { location = s.url; return; }
-  const c = s.checks, blocked = !c.gpu.ok || !c.disk.ok;
-  $('checks').innerHTML = [['Graphics card', c.gpu], ['Disk', c.disk]].map(([name, x]) => {
+  const box = $('lyricsBox'), oldDriver = c => c.driver && c.driver < s.driver_need;
+  if (!render.seen) { box.checked = s.lyrics && !oldDriver(s.checks); render.seen = true; }   // the person's choice from then on
+  if (oldDriver(s.checks)) box.checked = false;                                   // lyrics can't run on it: left out
+  const c = s.checks, lyrics = box.checked, d = lyrics ? c.disk_lyrics : c.disk, blocked = !c.gpu.ok || !d.ok;
+  $('addon').hidden = s.phase === 'done' || s.ready;
+  box.disabled = s.phase === 'running' || oldDriver(c);
+  $('addon').classList.toggle('off', box.disabled && oldDriver(c));
+  if (oldDriver(c)) $('lyricsText').textContent = `Needs a newer NVIDIA graphics driver: version ${s.driver_need} or later, from nvidia.com. This computer has ${c.driver}.`;
+  $('checks').innerHTML = [['Graphics card', c.gpu], ['Disk', d]].map(([name, x]) => {
     const cls = !x.ok ? 'bad' : x.warn ? 'warn' : 'ok';
     return `<li class="${cls}"><span class="ico" aria-hidden="true">${ICON[cls]}</span><div><b>${name}</b><span>${esc(x.text)}</span></div></li>`;
   }).join('');
@@ -57,11 +65,13 @@ function render(s) {
   const p = $('problems');
   p.hidden = !s.problems.length;
   if (s.problems.length)
-    p.innerHTML = `<b>Some parts are missing:</b><ul>${s.problems.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` +
-      'Often a website was briefly unreachable. “Try again” fetches only what is missing, and continues broken-off downloads.';
+    p.innerHTML = `<b>${s.problems.every(x => x.startsWith('PyTorch can')) ? 'Notebrook can’t use this graphics card:' : 'Some parts are missing:'}</b><ul>${s.problems.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` +
+      (s.problems.every(x => x.startsWith('PyTorch can')) ? '' :          // the graphics card test: its own reason says it all
+       'Often a website was briefly unreachable. “Try again” fetches only what is missing, and continues broken-off downloads.');
 
   $('ready').hidden = !s.ready;
-  const [head, lead] = s.ready ? ['Notebrook is set up', ''] : s.phase === 'done' ? ['Almost done', 'Everything else is in place. Add MuScriptor’s two files to finish.'] : [INTRO[0], INTRO[1]];
+  const intro = lyrics ? INTRO[1].replace('up to 11 GB', 'up to 21 GB') : INTRO[1];        // with the lyrics add-on, about 10.5 GB more to fetch
+  const [head, lead] = s.ready ? ['Notebrook is set up', ''] : s.phase === 'done' ? ['Almost done', 'Everything else is in place. Add MuScriptor’s two files to finish.'] : [INTRO[0], intro];
   $('head').textContent = head;
   $('lead').textContent = lead;
   $('lead').hidden = !lead;
@@ -70,8 +80,9 @@ function render(s) {
 
 $('go').onclick = async () => {
   $('go').disabled = true;
-  await fetch('/api/install', {method: 'POST'});
+  await fetch('/api/install?lyrics=' + ($('lyricsBox').checked ? 1 : 0), {method: 'POST'});
 };
+$('lyricsBox').onchange = () => last && render(last);
 $('start').onclick = async () => {
   started = true;
   $('start').disabled = true;

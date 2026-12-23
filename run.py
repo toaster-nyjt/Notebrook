@@ -9,6 +9,7 @@
 Every step is its own process, in this order, and can be run alone (python -m pipeline.<step>, see PIPELINE.md). Two exceptions, for speed: bass, piano and guitar are one
 process, and with a new song the vocals are split into lead and backing while tempo, drums and flags are worked out, which need little of the GPU. A step that fails is reported at the end and the
 others still run, except after separation, stem aux, tempo and drums, which the rest needs. Flags are only printed and saved: nothing stops on them.
+The app removes the separation's two runs and the kit once a song is made; a run that needs them again (stem aux, tempo, drums, flags) separates the song again first.
 The run's progress is in <folder>/progress.json from its first second, for the app: every step in order, its state and its seconds (Progress, below).
 """
 import argparse
@@ -29,6 +30,7 @@ NEEDED = ("separate", "aux", "tempo", "drums")
 PITCHED = ("bass", "piano", "guitar")
 BESIDE_SPLIT = ("tempo", "drums", "flags")
 PER_STEM_SET = ("flags", "bass", "piano", "guitar", "vocals", "spare", "other", "score")
+READ_PASSES = ("aux", "tempo", "drums", "flags")             # the steps that read the separation's two runs or the kit (pipeline/song.py, Song.passes)
 
 
 class Progress:
@@ -132,6 +134,9 @@ def main() -> int:
         steps = ["spare"]                                     # a finished song: only the spare is missing
     if "lyrics" in steps and not (args.steps and "lyrics" in args.steps.split(",")):
         steps.remove("lyrics")                                # only when asked for, like the spare
+    again = not source.is_file() and any(s in steps for s in READ_PASSES) and not Song(folder).has_passes()
+    if again:
+        steps.insert(0, "separate")                           # the app removed the two runs and the kit to save space: made again from the song's own mix
     failed, seconds, split, began = [], {}, None, time.perf_counter()
     pitched = [s for s in steps if s in PITCHED]
 
@@ -139,7 +144,7 @@ def main() -> int:
         module, *rest = STEPS[step]
         if step in PITCHED:
             rest = [",".join(pitched)]
-        rest += [str(source.resolve()), "--folder", str(folder)] if step == "separate" else [str(folder)]
+        rest += ([str(folder), "--again"] if again else [str(source.resolve()), "--folder", str(folder)]) if step == "separate" else [str(folder)]
         if step in PER_STEM_SET or step == "lyrics":
             rest += ["--stems", args.stems] + (["--out", args.out] if args.out else [])
         if step == "lyrics":

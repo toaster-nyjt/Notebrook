@@ -8,30 +8,30 @@
 <link rel="stylesheet" href="/static/setup.css">
 </head>
 <body class="setup">
-<header class="top"><span class="mark">Notebrook</span></header>
+<header class="top"><span class="mark"><svg aria-hidden="true" viewBox="0 0 89 90"><ellipse cx="21" cy="73" rx="19" ry="13.5" transform="rotate(-22 21 73)" fill="#5cb2ec"/><rect x="42" y="6" width="10" height="66" rx="3" fill="#a9c4a4"/><rect x="54.5" y="6" width="18" height="15" rx="5.2" fill="#ffd45e"/><rect x="63" y="23" width="17" height="15" rx="5.2" fill="#ffd45e"/><rect x="71" y="40" width="15" height="15" rx="5.2" fill="#ffd45e"/></svg>Notebrook</span></header>
 <main class="sheetpage">
   <h1 id="head">Setting up Notebrook</h1>
-  <p class="lead" id="lead">This happens once. Notebrook fetches the programs and models it needs: up to 11 GB, under an hour on a fast connection.
-    You can use the computer meanwhile; keep the black window open.</p>
+  <p class="lead" id="lead">This happens once. Notebrook fetches the programs and models it needs: up to 11 GB, under an hour on a fast connection.</p>
 
   <ul class="checks" id="checks"></ul>
   <ol class="steps" id="steps"></ol>
 
   <div class="problems" id="problems" role="alert" hidden></div>
+  <label class="addon" id="addon"><input type="checkbox" id="lyricsBox"><span><b>Lyrics</b><small id="lyricsText">Shows a song’s lyrics as it plays, each word as it is sung. Notebrook finds them online, or transcribes them from the vocals. About 11.6 GB more.</small></span></label>
   <p class="actions" id="goRow"><button class="primary" id="go">Set up</button></p>
 
   <div class="ready" id="ready" hidden>
-    <p><b>Notebrook is ready.</b> From now on, “Start Notebrook” opens it straight away.</p>
+    <p><b>Notebrook is ready.</b> From now on, the launcher opens it straight away.</p>
     <button class="primary" id="start">Start Notebrook</button>
   </div>
 
   <section class="hand" id="hand" aria-labelledby="handTitle">
-    <h2 id="handTitle">One step by hand: MuScriptor</h2>
+    <h2 id="handTitle">MuScriptor Install</h2>
     <p>MuScriptor writes the notes for bass, piano, guitar and vocals. Its makers ask everyone to get it from them and accept its licence: free for non-commercial use, and only for music you have the rights to.
       This can be done while the rest downloads.</p>
     <ol class="how">
       <li>On <a class="linkbtn" id="page" target="_blank" rel="noopener">MuScriptor’s page</a> sign in to Hugging Face (free) and accept the licence.</li>
-      <li>Under <b>Files and versions</b>, download <b>model.safetensors</b> (1.2 GB) and <b>config.json</b>.</li>
+      <li>Under <b>Files and versions</b>, download MuScriptor medium’s <b>model.safetensors</b> (1.2 GB) and <b>config.json</b>.</li>
       <li>Drop both here, or leave them in <span id="dl">Downloads</span>: Notebrook finds them there.</li>
     </ol>
     <div class="dropzone" id="zone" tabindex="0" role="button" aria-describedby="zoneText">

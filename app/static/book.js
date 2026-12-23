@@ -7,7 +7,7 @@ const NOTES = [['vocals', 'Vocals', '#ff9f8c'], ['drums', 'Drums', '#bba9f2'], [
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const Q = new URLSearchParams(location.search);
-let sid = decodeURIComponent(location.pathname.split('/')[2] || ''), pick = 'theta', timer = null;
+let sid = decodeURIComponent(location.pathname.split('/')[2] || ''), pick = 'river', timer = null;
 // from a book in the library: the cover starts where that book was and zooms to its place, then unfolds
 const fromShelf = document.body.classList.contains('shelf');       // set before the first paint, by the script at the end of index.html
 sessionStorage.removeItem('nb.open');
@@ -23,8 +23,8 @@ function choose(t) {
   title(t);
   const card = (m, n, tag, text) => `<button class="choice" role="radio" aria-checked="${pick === m}" data-m="${m}"><span class="radio"></span><span><b>${n} <span>${tag}</span></b><small>${text}</small></span></button>`;
   body(`<div class="bq">How should it be taken apart?</div><div class="bqs">You can make the other one later.</div>
-    <div class="choices" role="radiogroup" aria-label="Stem separation model">${card('theta', 'Theta', 'recommended', 'Keeps whole instruments in the right part. A little sound can leak between parts.')}${card('omega', 'Omega', '', 'Separates each instrument more cleanly, but now and then puts one in the wrong part.')}</div>
-    <button class="start" id="start">Start</button>`);
+    <div class="choices" role="radiogroup" aria-label="Stem separation model">${card('river', 'River', 'recommended', 'Keeps whole instruments in the right part. A little sound can leak between parts.')}${card('canal', 'Canal', '', 'Separates each instrument more cleanly, but now and then puts one in the wrong part.')}</div>
+    <div class="startbox"><button class="start" id="start">Start</button><p class="small">This could take a few minutes.</p></div>`);
   $('bBody').querySelectorAll('.choice').forEach(b => b.onclick = () => { pick = b.dataset.m; choose(t); });
   $('start').onclick = async () => {
     $('start').disabled = true;

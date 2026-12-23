@@ -18,7 +18,8 @@ if not exist tools mkdir tools
 curl.exe -L --fail --retry 5 --retry-all-errors -s -o "tools\uv.zip" "https://github.com/astral-sh/uv/releases/download/0.11.24/uv-x86_64-pc-windows-msvc.zip" || goto nouv
 certutil -hashfile "tools\uv.zip" SHA256 | findstr /i /c:"af9573a2e36f7020b18ec5fdde20117aae74bbad3f4acb3dc3fc03319f1aa083" >nul || goto nouv
 if not exist "tools\uv" mkdir "tools\uv"
-tar -xf "tools\uv.zip" -C "tools\uv" || goto nouv
+rem Windows' own tar, which reads zip files (Git's, if it comes first on the PATH, doesn't)
+"%SystemRoot%\System32\tar.exe" -xf "tools\uv.zip" -C "tools\uv" || goto nouv
 del "tools\uv.zip"
 
 :start

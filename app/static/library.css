@@ -2,6 +2,13 @@
 body.lib{min-height:100vh;animation:libin .25s ease-out}
 @keyframes libin{from{opacity:0}}
 .lib .fill{flex:1 1 0}
+/* the menu at the top right: the version, and adding the lyrics add-on */
+.libmenu{position:relative}
+.menubtn{width:44px;height:44px;padding:0;border:0;border-radius:8px;background:transparent;color:#fff;display:grid;place-items:center}
+.menubtn:hover,.menubtn[aria-expanded=true]{background:rgba(255,255,255,.12)}
+.libmenu .menu{width:300px}   /* the app's menu (app.css), opening to the left */
+.libmenu .ver{font-weight:700}
+.libmenu .menu button{align-self:flex-start;min-height:44px;padding:0 16px;border:0;border-radius:8px;background:var(--ink);color:#fff;font-weight:700}
 .lib-shelf{max-width:1240px;margin:0 auto;padding:8px 28px 60px}
 .lib-shelf h1{margin:10px 0 6px;font-size:30px;letter-spacing:-.02em}
 .intro{margin:0 0 6px;max-width:620px;color:#cfe6e6;font-size:17px}

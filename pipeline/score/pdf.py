@@ -29,15 +29,18 @@ from pipeline.song import THIRD_PARTY
 PAPER = {"a4": (210, 297), "letter": (215.9, 279.4)}          # mm
 MARGIN, SCALE, DENSITY = 12, 0.75, 0.75                       # mm; of alphaTab's own size; and of its space between notes
 LIMIT_S = 60                                                  # per part
+WORDS = Path(__file__).with_name("words.js")                  # lyrics under the bars fitted to the drawn sheet, as on the screen
 PAGE = """<!doctype html><meta charset="utf-8"><title>PART</title><style>
 @page{size:WIDTHmm HEIGHTmm;margin:MARGINmm;@bottom-center{content:"PART  \\00b7  " counter(page) " / " counter(pages);font:9pt Georgia,serif;color:#555}}
-body{margin:0}div.system{break-inside:avoid;line-height:0}svg{display:block}</style><body><script src="/alphatab/alphaTab.min.js"></script><script>
+body{margin:0}div.system{break-inside:avoid;line-height:0}svg{display:block}</style><body><script src="/alphatab/alphaTab.min.js"></script><script>WORDS_JS</script><script>
 (async()=>{const s=new alphaTab.Settings(),D=s.display;s.core.engine='svg';s.core.enableLazyLoading=false;D.scale=SCALE;D.stretchForce=DENSITY;D.resources.secondaryGlyphColor=D.resources.mainGlyphColor;
 const font=new FontFace('alphaTab','url(/alphatab/font/Bravura.woff2)');await font.load();document.fonts.add(font);
 const css=document.createElement('style');css.textContent=`.at{font:normal ${D.resources.engravingSettings.musicFontSize}px/1 alphaTab;overflow:visible!important}`;document.head.append(css);
 const score=alphaTab.importer.ScoreLoader.loadScoreFromBytes(new Uint8Array(await(await fetch('/score/FILE')).arrayBuffer()),s),r=new alphaTab.rendering.ScoreRenderer(s),made=[];
 r.width=document.body.clientWidth;r.error.on(e=>{window.drawn='error: '+(e.message||e)});r.partialRenderFinished.on(p=>made.push(p));
-r.renderFinished.on(()=>{for(const p of made){const d=document.createElement('div');d.className='system at-surface';d.innerHTML=p.renderResult;document.body.append(d)}window.drawn='ok'});r.renderScore(score,[0])})().catch(e=>{window.drawn='error: '+e});
+let rounds=0;
+r.renderFinished.on(()=>{if(rounds<4){rounds++;if(Words.fit(score,r.boundsLookup,s)){D.systemsLayoutMode=alphaTab.SystemsLayoutMode.UseModelLayout;made.length=0;r.updateSettings(s);r.render();return}}
+for(const p of made){const d=document.createElement('div');d.className='system at-surface';d.innerHTML=p.renderResult;document.body.append(d)}window.drawn='ok'});r.renderScore(score,[0])})().catch(e=>{window.drawn='error: '+e});
 </script>"""
 
 
@@ -87,7 +90,7 @@ class _Handler(SimpleHTTPRequestHandler):
 def write(folder: Path, parts: list[str], paper: str = "a4") -> dict:
     """Prints <part>.musicxml in the folder; returns {part that failed: why}."""
     (w, h), exe = PAPER[paper], browser()
-    fill = lambda p: PAGE.replace("WIDTH", str(w)).replace("HEIGHT", str(h)).replace("MARGIN", str(MARGIN)).replace("SCALE", str(SCALE)).replace("DENSITY", str(DENSITY)).replace("FILE", quote(p + ".musicxml")).replace("PART", p.replace("_", " "))
+    fill = lambda p: PAGE.replace("WIDTH", str(w)).replace("HEIGHT", str(h)).replace("MARGIN", str(MARGIN)).replace("SCALE", str(SCALE)).replace("DENSITY", str(DENSITY)).replace("FILE", quote(p + ".musicxml")).replace("PART", p.replace("_", " ")).replace("WORDS_JS", WORDS.read_text(encoding="utf-8"))
     server = _Server(("127.0.0.1", 0), partial(_Handler, folder=folder, pages={f"/print/{p}": fill(p) for p in parts}))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     failed = {}

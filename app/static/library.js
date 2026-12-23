@@ -5,12 +5,17 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const FILM = '<svg width="14" height="12" viewBox="0 0 20 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h11v12H2zM13 8l5-3v8l-5-3"/></svg>';
 const BIN = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h12M7 5V3h4v2M5 5l1 10h6l1-10M8 8v5M10 8v5"/></svg>';
 const TYPES = ['.mp3', '.wav', '.flac', '.m4a', '.aac', '.ogg', '.opus', '.wma', '.aif', '.aiff', '.mp4', '.m4v', '.webm', '.mov', '.mkv', '.avi'];
-const say = m => { $('msg').textContent = m; if (m) setTimeout(() => { if ($('msg').textContent === m) $('msg').textContent = ''; }, 6000); };
+// a message at the top for 6 s; good: green, fading out at the end (a link that didn't come through: nothing is wrong, it only needs another try)
+const say = (m, good) => {
+  const el = $('msg'); el.textContent = m; el.classList.toggle('good', !!good); el.classList.remove('fade');
+  if (m && good) setTimeout(() => { if (el.textContent === m) el.classList.add('fade'); }, 5400);
+  if (m) setTimeout(() => { if (el.textContent === m) { el.textContent = ''; el.classList.remove('good', 'fade'); } }, 6000);
+};
 let uploading = null, timer = null, busy = null, last = [];
 const warm = {};
 
 function line(s) {
-  if (s.state === 'done') return `<div class="s">${s.model === 'omega' ? 'Omega' : 'Theta'} · ${esc(s.made || '')}${s.making ? ` · making ${{ omega: 'Omega', theta: 'Theta', spare: 'the spare' }[s.making] || 'more'}` : ''}</div>`;
+  if (s.state === 'done') return `<div class="s">${s.model === 'canal' ? 'Canal' : 'River'} · ${esc(s.made || '')}${s.making ? ` · ${{ canal: 'making Canal', river: 'making River', spare: 'making the spare', lyrics: 'timing the lyrics' }[s.making] || 'making more'}` : ''}</div>`;
   if (s.state === 'running') return `<div class="bar"><div style="width:${s.percent}%"></div></div><div class="s">${esc(s.step || '')} · ${s.percent}%</div>`;
   return `<div class="s warn">${s.state === 'failed' ? 'Something went wrong' : 'Stopped before it was finished'}</div><button class="again" data-retry="${esc(s.id)}">Try again</button>`;
 }
@@ -22,7 +27,7 @@ function draw(list) {
   const add = uploading
     ? `<div class="libbook add"><div class="plus">${Math.round(uploading.p * 100)}%</div><b>Copying ${esc(uploading.name)}</b></div>`
     : fetching ? `<div class="libbook add"><div class="plus">${fetching.percent}%</div><b>Getting ${esc(fetching.title || 'the video')}</b><span>${esc(fetching.host)}</span></div>`
-    : busy ? `<div class="libbook add wait"><b>Currently running</b></div>`
+    : busy ? `<div class="libbook add wait"><b>Currently downloading</b></div>`
     : `<div class="libbook add"><label class="pickzone" tabindex="0"><input type="file" hidden accept="${TYPES.join(',')}"><div class="plus"><svg width="22" height="22" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></div><b>Add a song</b><span>Drop a sound file or a video here, or click to pick one</span></label><form class="linkform" autocomplete="off"><input type="url" placeholder="Or YT link" aria-label="Or a YouTube link"><button>Get</button></form></div>`;
   $('books').innerHTML = `<div class="item">${add}</div>` + list.map(s => `<div class="item"><a class="libbook" href="/song/${encodeURIComponent(s.id)}" data-id="${esc(s.id)}" data-title="${esc(s.title)}" data-artist="${esc(s.artist || '')}" data-done="${s.state === 'done'}" aria-label="${esc(s.title)}">
       <div class="spine" aria-hidden="true"></div><div class="ribbon" aria-hidden="true"></div>
@@ -106,7 +111,7 @@ async function fetchLink(url) {
     await new Promise(res => setTimeout(res, 700));
     const j = await (await fetch('/api/fetch/' + fetching.id)).json();
     if (j.state === 'done') { location.href = `/song/new?file=${encodeURIComponent(j.file)}&title=${encodeURIComponent(j.title)}`; return; }
-    if (j.state === 'failed') { fetching = null; draw(last); say('That video could not be fetched: ' + j.error); return; }
+    if (j.state === 'failed') { fetching = null; draw(last); say('That didn’t come through. This happens sometimes: try again, it usually works within a few tries.', true); return; }
     Object.assign(fetching, { percent: j.percent, title: j.title }); draw(last);
   }
 }
@@ -137,5 +142,27 @@ addEventListener('drop', e => {
   if (f) add_(f); else if (/^https?:\/\//.test(link)) ownVideo(link);                       // a link dragged from the browser
 });
 window.addFile = add_;
+// the menu: the version, and the lyrics add-on (not installed: Add lyrics, set up at the next start)
+let about = null;
+function drawMenu() {
+  const a = about || {}, lyr = {
+    missing: '<p>Lyrics add-on: finds a song’s lyrics online or transcribes them from the vocals, and shows them in time with the music. About 11.6 GB.</p><button id="addLyrics">Add lyrics</button>',
+    next: '<p>Close Notebrook and start it again to set up lyrics.</p>',
+    driver: `<p>Lyrics need a newer NVIDIA graphics driver: version ${a.lyrics_driver} or later.</p>` }[a.lyrics_addon] || '';
+  $('menu').innerHTML = `<div class="ver">Version ${esc(a.version || '')}</div>${lyr}`;
+  const add = $('addLyrics');
+  if (add) add.onclick = async () => { add.disabled = true; about = { ...about, ...(await (await fetch('/api/addon/lyrics', { method: 'POST' })).json()) }; drawMenu(); };
+}
+function menu(open) {
+  $('menu').hidden = !open; $('menuBtn').setAttribute('aria-expanded', open);
+  if (open) drawMenu();
+}
+$('menuBtn').onclick = async e => {
+  e.stopPropagation();
+  if (!$('menu').hidden) return menu(false);
+  about = await (await fetch('/api/about')).json(); menu(true);
+};
+document.addEventListener('click', e => { if (!$('menu').hidden && !e.target.closest('.libmenu')) menu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('menu').hidden) { menu(false); $('menuBtn').focus(); } });
 refresh();
 }
